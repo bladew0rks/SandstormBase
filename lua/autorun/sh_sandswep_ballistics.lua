@@ -827,9 +827,7 @@ local function Clear(state, dt)
     return not tr.Hit and not tr.StartSolid
 end
 
-local TAU_SCALE = 65535 / TABLE_TIME
-local STOP_SCALE = 16383 / LIFETIME
-local FLAG_TRACER, FLAG_UNPRED, FLAG_STOP = 1, 2, 4
+local NET = rtxlib.net
 
 if SERVER then
     util.AddNetworkString("sandswep_bullets")
@@ -929,17 +927,14 @@ if SERVER then
         for i = 1, sendCount do
             local o = outgoing[i]
             local hasStop = o.stopAt >= 0
-            local flags = bor(o.tracer and FLAG_TRACER or 0, o.unpredicted and FLAG_UNPRED or 0, hasStop and FLAG_STOP or 0)
 
             net.WriteUInt(o.id, 8)
             net.WriteVector(o.origin)
             net.WriteNormal(o.dir)
-            net.WriteUInt(clamp(floor(o.tau * TAU_SCALE + 0.5), 0, 65535), 16)
+            NET.WriteFixed(o.tau, TABLE_TIME, 16)
             net.WriteEntity(o.owner)
-            net.WriteUInt(flags, 3)
-            if hasStop then
-                net.WriteUInt(clamp(floor(o.stopAt * STOP_SCALE + 0.5), 0, 16383), 14)
-            end
+            NET.WriteFlags(3, o.tracer, o.unpredicted, hasStop)
+            if hasStop then NET.WriteFixed(o.stopAt, LIFETIME, 14) end
         end
 
         net.Broadcast()
@@ -1116,12 +1111,10 @@ net.Receive("sandswep_bullets", function()
         local id = net.ReadUInt(8)
         local origin = net.ReadVector()
         local dir = net.ReadNormal()
-        local tau = net.ReadUInt(16) / TAU_SCALE
+        local tau = NET.ReadFixed(TABLE_TIME, 16)
         local owner = net.ReadEntity()
-        local flags = net.ReadUInt(3)
-        local tracer = band(flags, FLAG_TRACER) ~= 0
-        local unpredicted = band(flags, FLAG_UNPRED) ~= 0
-        local stopAt = band(flags, FLAG_STOP) ~= 0 and (net.ReadUInt(14) / STOP_SCALE) or -1
+        local tracer, unpredicted, hasStop = NET.ReadFlags(3)
+        local stopAt = hasStop and NET.ReadFixed(LIFETIME, 14) or -1
 
         if sp or owner ~= me or not tracer or unpredicted then
             B.AddVisual(id, origin, dir, tau, 0, owner, tracer, stopAt)

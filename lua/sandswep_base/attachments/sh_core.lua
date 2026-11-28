@@ -1,25 +1,7 @@
 SandSwep = SandSwep or {}
 SandSwep.Attachments = SandSwep.Attachments or {}
 
-local boneIds = {}
-function SandSwep.BoneId(ent, name)
-    local model = ent:GetModel()
-    if not model then return ent:LookupBone(name) end
-
-    local ids = boneIds[model]
-    if not ids then
-        ids = {}
-        boneIds[model] = ids
-    end
-
-    local id = ids[name]
-    if id == nil then
-        id = ent:LookupBone(name) or false
-        ids[name] = id
-    end
-
-    return id or nil
-end
+SandSwep.BoneId = rtxlib.bone.Id
 
 local attIds = {}
 function SandSwep.AttachmentId(ent, name)
@@ -69,23 +51,7 @@ function SandSwep.PoseParamId(ent, name)
     return id or nil
 end
 
-function SandSwep.SequenceName(ent, seq)
-    local model = ent:GetModel()
-    local cache = ent.SandSwepSeqNames
-    if not cache or cache.model ~= model then
-        cache = { model = model }
-        ent.SandSwepSeqNames = cache
-    end
-
-    seq = seq or ent:GetSequence()
-    local name = cache[seq]
-    if not name then
-        name = string.lower(ent:GetSequenceName(seq) or "")
-        cache[seq] = name
-    end
-
-    return name
-end
+SandSwep.SequenceName = rtxlib.anim.SequenceName
 
 local traceIn = {}
 function SandSwep.TraceLine(start, endpos, filter, mask, out)

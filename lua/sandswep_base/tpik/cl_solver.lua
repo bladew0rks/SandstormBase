@@ -964,6 +964,15 @@ local function solveArmPole(ply, side, bones, outward, limbUpper, limbFore, scal
         applyBoneMatrix(ply, ulnaIdx, ulnaMat, handIdx)
     end
 
+    local gapX, gapY, gapZ = handPos.x - targetPos.x, handPos.y - targetPos.y, handPos.z - targetPos.z
+    if gapX * gapX + gapY * gapY + gapZ * gapZ > 0.01 then
+        local hand = copyBone(ply, handIdx, armHand)
+        if hand then
+            hand:SetTranslation(handPos)
+            applyBoneMatrix(ply, handIdx, hand)
+        end
+    end
+
     return true
 end
 

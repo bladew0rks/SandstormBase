@@ -44,6 +44,7 @@ local cvVMOffY = CreateClientConVar("cl_sandswep_vm_offset_y", "0", true, false,
 local cvVMOffZ = CreateClientConVar("cl_sandswep_vm_offset_z", "0", true, false, "Viewmodel offset up (hip)", -10, 10)
 local cvSprintCam = CreateClientConVar("cl_sandswep_sprintcam", "1", true, false, "Sprint sway", 0, 3)
 local cvCamAnim = CreateClientConVar("cl_sandswep_cameraanim", "1", true, false, "Animation camera", 0, 3)
+local cvSway = CreateClientConVar("cl_sandswep_sway", "1", true, false, "Viewmodel sway when turning (free aim off)", 0, 3)
 
 local Smoothstep, Damp = SandSwep.Math.Smoothstep, SandSwep.Math.Damp
 
@@ -476,6 +477,59 @@ local function FollowDeadzone(wep, ang, inAng, aimT)
     return out
 end
 
+local SWAY_SNAP_DEG = 30
+local SWAY_MAX_STEP = 1 / 30
+local SWAY_LAG = 0.012
+local SWAY_MAX = 3
+local SWAY_INPUT_SMOOTH = 25
+local SWAY_SPRING, SWAY_DAMPING = 140, 16
+local SWAY_ROLL = 0.35
+local SWAY_PIVOT = 12
+local SWAY_AIM_SCALE = 0.3
+
+local function UpdateLookSway(wep, aimT)
+    local frame = FrameNumber()
+    if wep._swayFrame == frame then return wep._swayP or 0, wep._swayY or 0 end
+
+    local continuous = wep._swayFrame == frame - 1
+    wep._swayFrame = frame
+
+    local ply = wep:GetOwner()
+    local eye = IsValid(ply) and ply:EyeAngles()
+    local lastP, lastY = wep._swayLastP, wep._swayLastY
+    if eye then wep._swayLastP, wep._swayLastY = eye.p, eye.y end
+
+    local dt = math.min(VisualFrameTime(), SWAY_MAX_STEP)
+    local scale = cvSway:GetFloat()
+    if not eye or not continuous or not lastP or dt <= 0 or scale <= 0 or wep:DeadzoneActive() then
+        wep._swayP, wep._swayY, wep._swayVelP, wep._swayVelY = 0, 0, 0, 0
+        wep._swayRateP, wep._swayRateY = 0, 0
+        return 0, 0
+    end
+
+    local deltaPitch, deltaYaw = eye.p - lastP, math.AngleDifference(eye.y, lastY)
+    if math.abs(deltaPitch) > SWAY_SNAP_DEG or math.abs(deltaYaw) > SWAY_SNAP_DEG then deltaPitch, deltaYaw = 0, 0 end
+
+    local frameDt = math.max(VisualFrameTime(), 1e-4)
+    local rateP = Damp(wep._swayRateP or 0, deltaPitch / frameDt, SWAY_INPUT_SMOOTH, frameDt)
+    local rateY = Damp(wep._swayRateY or 0, deltaYaw / frameDt, SWAY_INPUT_SMOOTH, frameDt)
+    wep._swayRateP, wep._swayRateY = rateP, rateY
+
+    local lag = SWAY_LAG * scale * Lerp(aimT, 1, SWAY_AIM_SCALE)
+    local limit = SWAY_MAX * scale
+    local targetP = limit * math.tanh(-rateP * lag / limit)
+    local targetY = limit * math.tanh(-rateY * lag / limit)
+
+    local p, y = wep._swayP or 0, wep._swayY or 0
+    local velP, velY = wep._swayVelP or 0, wep._swayVelY or 0
+    velP = velP + ((targetP - p) * SWAY_SPRING - velP * SWAY_DAMPING) * dt
+    velY = velY + ((targetY - y) * SWAY_SPRING - velY * SWAY_DAMPING) * dt
+    p, y = p + velP * dt, y + velY * dt
+
+    wep._swayP, wep._swayY, wep._swayVelP, wep._swayVelY = p, y, velP, velY
+    return p, y
+end
+
 local function UpdateSafeProgress(wep)
     local lowered = wep:IsSafe() and not wep:IsReloading() and not wep:IsMagChecking()
     local target = lowered and 1 or 0
@@ -719,6 +773,8 @@ function SWEP:ComputeViewModelPosition(pos, ang)
     local aimRaw = dev and 1 or self:GetAimProgress()
     local aimT = Smoothstep(aimRaw)
     ang = FollowDeadzone(self, ang, inAng, aimT)
+    local swayP, swayY = UpdateLookSway(self, aimT)
+    local hasSway = math.abs(swayP) > 1e-4 or math.abs(swayY) > 1e-4
 
     UpdateSafeProgress(self)
 
@@ -747,6 +803,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
         and not self.HipPos
         and not kick
         and not hasOffset
+        and not hasSway
 
     if untouched then
         return pos, ang
@@ -754,11 +811,20 @@ function SWEP:ComputeViewModelPosition(pos, ang)
 
     vmPosScratch:Set(pos)
     pos = vmPosScratch
-    vmAngScratch:SetUnpacked(ang.p, ang.y, ang.r)
+    vmAngScratch:SetUnpacked(ang.p + swayP, ang.y + swayY, ang.r + swayY * SWAY_ROLL)
     local newAng = vmAngScratch
     local axes = self._vmAxes or {}
     self._vmAxes = axes
     axes[1], axes[2], axes[3] = newAng:Right(), newAng:Forward(), newAng:Up()
+
+    if hasSway then
+        local right, up = axes[1], axes[3]
+        local sx, sz = SWAY_PIVOT * math.rad(swayY), SWAY_PIVOT * math.rad(swayP)
+        pos:SetUnpacked(
+            pos.x + right.x * sx + up.x * sz,
+            pos.y + right.y * sx + up.y * sz,
+            pos.z + right.z * sx + up.z * sz)
+    end
 
     if self.HipPos and aimT < 1 then
         pos = ApplyPose(pos, newAng, axes, self.HipPos, self.HipAng or angle_zero, 1 - aimT)

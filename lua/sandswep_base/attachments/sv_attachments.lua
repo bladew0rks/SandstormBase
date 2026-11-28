@@ -16,7 +16,7 @@ end)
 local attachCD = setmetatable({}, { __mode = "k" })
 
 local function LoadoutWeapon(ply)
-    if not IsValid(ply) then return end
+    if not IsValid(ply) or ply:InVehicle() then return end
 
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) or not wep.IsSandSwep or not wep.ApplyLoadout then return end
@@ -91,7 +91,7 @@ hook.Add("PlayerDeath", "SandSwep_MenuFlag", ClearMenuFlag)
 hook.Add("PlayerSpawn", "SandSwep_MenuFlag", ClearMenuFlag)
 
 concommand.Add("sandswep_attachskin", function(ply, _, args)
-    if not IsValid(ply) then return end
+    if not IsValid(ply) or ply:InVehicle() then return end
 
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) or not wep.IsSandSwep or not wep.SetSlotSkin then return end
@@ -109,7 +109,7 @@ concommand.Add("sandswep_attachskin", function(ply, _, args)
 end)
 
 concommand.Add("sandswep_attach", function(ply, _, args)
-    if not IsValid(ply) then return end
+    if not IsValid(ply) or ply:InVehicle() then return end
 
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) or not wep.IsSandSwep or not wep.SetSlotAttachment then

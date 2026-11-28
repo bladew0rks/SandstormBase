@@ -23,7 +23,9 @@ local MAT_GRADIENT = Material("gui/center_gradient")
 
 local function ActiveSandSwep()
     local ply = LocalPlayer()
-    local wep = IsValid(ply) and ply:GetActiveWeapon()
+    if not IsValid(ply) or ply:InVehicle() then return end
+
+    local wep = ply:GetActiveWeapon()
     if IsValid(wep) and wep.IsSandSwep and wep.GetAttachmentSlots then
         for _, slot in pairs(wep:GetAttachmentSlots()) do
             if not slot.Hidden then return wep end
@@ -385,7 +387,10 @@ concommand.Add("sandswep_attachments", function()
         return
     end
 
-    local held = IsValid(LocalPlayer()) and LocalPlayer():GetActiveWeapon()
+    local ply = LocalPlayer()
+    if not IsValid(ply) or ply:InVehicle() then return end
+
+    local held = ply:GetActiveWeapon()
     if IsValid(held) and held.IsSandSwep then
         print("[sandswep] " .. held:GetClass() .. " has no SWEP.AttachmentSlots, so there is nothing to attach."
             .. " If you have two files for this weapon, check which one is loading.")

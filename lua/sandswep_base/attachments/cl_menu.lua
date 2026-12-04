@@ -6,7 +6,7 @@ local RebuildSlots, OpenPresets = Internal.RebuildSlots, Internal.OpenPresets
 local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
 local L = rtxlib.layout
 
-local GUN_SPAN, GUN_X, GUN_Y = 0.418, 0.38, 0.49
+local GUN_SPAN = 0.64
 local MENU_GUN_LENGTH = 34
 
 local menu
@@ -142,9 +142,9 @@ local function LayoutFixed(item, w, h)
     } })
 end
 
-local function DrawPreviewGun(self, preview, wep, w, h)
+local function DrawPreviewGun(self, preview, wep, rect, w, h)
     local gun = preview.gun
-    if not IsValid(gun) then return end
+    if not IsValid(gun) or not rect then return end
 
     local cfg = IsValid(wep) and wep.MenuCamera or {}
     local fov = cfg.FOV or 30
@@ -159,13 +159,14 @@ local function DrawPreviewGun(self, preview, wep, w, h)
     local aspectMul = (w / h) / (4 / 3)
     local halfTan = math.tan(math.rad(fov * 0.5)) * aspectMul
     local gunLen = cfg.Length or math.max(MENU_GUN_LENGTH, (preview.length or MENU_GUN_LENGTH) * 0.8)
-    local dist = gunLen / (2 * halfTan * GUN_SPAN) * (cfg.Dist or 1)
+    local dist = gunLen / (2 * halfTan * GUN_SPAN * rect.w / w) * (cfg.Dist or 1)
     local visW = 2 * dist * halfTan
     local camRight = camFwd:Cross(up)
+    local gunX, gunY = (rect.x + rect.w * 0.5) / w, (rect.y + rect.h * 0.5) / h
 
     local offset = cfg.Offset or vector_origin
     local target = preview.center + fwd * offset.x + camRight * offset.y + up * offset.z
-        - camRight * (visW * (GUN_X - 0.5)) - up * (visW * (h / w) * (0.5 - GUN_Y))
+        - camRight * (visW * (gunX - 0.5)) - up * (visW * (h / w) * (0.5 - gunY))
     local camPos = target - camFwd * dist
     local ang = camFwd:Angle()
 
@@ -309,6 +310,7 @@ local function SolveLayout(st)
     L.End()
 
     StoreSummary(st)
+    StoreRect(st.rects, "gun")
     for _, item in ipairs(st.items) do
         local x, y = L.Get(item.id)
         item.group:SetPos(math.Round(x), math.Round(y))
@@ -425,7 +427,7 @@ function SandSwep.OpenAttachMenu(wep)
         surface.SetDrawColor(120, 110, 90, 40)
         surface.DrawTexturedRect(0, 0, w, h)
 
-        DrawPreviewGun(self, preview, wep, w, h)
+        DrawPreviewGun(self, preview, wep, st.rects.gun, w, h)
         DrawAnchorLines(self, scale)
         DrawSummary(st)
     end

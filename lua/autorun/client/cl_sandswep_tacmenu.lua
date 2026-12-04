@@ -8,7 +8,7 @@ local cvHold = CreateClientConVar("cl_sandswep_tacmenu_hold", "0.22", true, fals
 local UI = include("sandswep_base/ui/cl_ui.lua")
 local COL_TEXT, COL_DIM, COL_BG, COL_BG_HI = UI.COL_TEXT, UI.COL_DIM, UI.COL_BG, UI.COL_BG_HI
 local COL_BG_SEL, COL_OUTLINE, COL_RED, COL_CROSS = UI.COL_BG_SEL, UI.COL_OUTLINE, UI.COL_RED, UI.COL_CROSS
-local S, SpacedWidth, DrawSpaced, DrawCentered, ThickLine = UI.S, UI.SpacedWidth, UI.DrawSpaced, UI.DrawCentered, UI.ThickLine
+local S, SpacedWidth, DrawSpaced, DrawCentered, ThickLine, Line = UI.S, UI.SpacedWidth, UI.DrawSpaced, UI.DrawCentered, UI.ThickLine, UI.Line
 
 local matLaser = Material("models/weapons/sandswep/hud/tac_laser")
 local matLight = Material("models/weapons/sandswep/hud/tac_light")
@@ -246,8 +246,8 @@ local function OpenMenu(wep)
 
     local function DrawCross(tile, alpha)
         local margin = math.min(S(14), tile.h * 0.25)
-        ThickLine(tile.x + margin, tile.y + margin, tile.x + tile.w - margin, tile.y + tile.h - margin, S(3), COL_CROSS, alpha)
-        ThickLine(tile.x + tile.w - margin, tile.y + margin, tile.x + margin, tile.y + tile.h - margin, S(3), COL_CROSS, alpha)
+        Line(tile.x + margin, tile.y + margin, tile.x + tile.w - margin, tile.y + tile.h - margin, S(3), COL_CROSS, alpha)
+        Line(tile.x + tile.w - margin, tile.y + margin, tile.x + margin, tile.y + tile.h - margin, S(3), COL_CROSS, alpha)
     end
 
     local function ModeSummary(sel)

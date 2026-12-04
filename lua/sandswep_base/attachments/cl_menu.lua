@@ -232,11 +232,14 @@ local function DrawAnchorLines(self, scale)
         local anchor = self.anchors[name]
         if anchor and IsValid(group) then
             local gx, gy = group:GetPos()
-            local left, right = gx + 10 * scale, gx + group:GetWide() + 10 * scale
-            local ty = gy + 13 * scale
+            local gw, foot = group:GetWide(), gy + group:GetTall() + 6 * scale
+            local tx, ty = gx + 10 * scale, gy + 13 * scale
 
-            -- from below the line meets the title on the end facing the gun, or it would run under the options
-            local tx = (anchor.y > ty and anchor.x > (left + right) * 0.5) and right or left
+            -- from below the line stops at the foot, on the end facing the gun, so it never runs under the options
+            if anchor.y > foot then
+                ty = foot
+                if anchor.x > gx + gw * 0.5 then tx = gx + gw - 10 * scale end
+            end
             Line(anchor.x, anchor.y, tx, ty, 1, COL_LINE)
             Ring(anchor.x, anchor.y, 7 * scale, COL_LINE)
             Ring(tx, ty, 7 * scale, COL_LINE)

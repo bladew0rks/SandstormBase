@@ -59,7 +59,7 @@ end
 local function GroupItems(frame)
     local items, byKey = {}, {}
     for key, group in pairs(frame.groups) do
-        local item = { key = key, id = "group:" .. key, group = group, side = group.side, order = group.order, keep = group.keep }
+        local item = { key = key, id = "group:" .. key, group = group, side = group.side, order = group.order, keep = group.keep, far = group.far }
         byKey[key] = item
         items[#items + 1] = item
     end
@@ -90,7 +90,6 @@ local function ArrangeGroups(st, availW, gap)
     for _, item in ipairs(st.items) do
         local list = rows[item.side]
         if list then list[#list + 1] = item end
-        item.group.above = false
     end
 
     local right = rows.right
@@ -112,11 +111,6 @@ local function ArrangeGroups(st, availW, gap)
             end
         end
     end
-
-    for _, item in ipairs(rows.top) do
-        item.group.above = true
-        if item.stack then item.stack.group.above = true end
-    end
 end
 
 local function LayoutItem(item, gap)
@@ -134,7 +128,14 @@ end
 
 local function LayoutBand(list, alignY, gap)
     L.Open({ w = L.Grow(), h = L.Percent((1 - GUN_BAND) * 0.5), alignY = alignY, clip = true, gap = gap })
-        for _, item in ipairs(list) do LayoutItem(item, gap) end
+        for _, item in ipairs(list) do
+            if not item.far then LayoutItem(item, gap) end
+        end
+
+        Leaf({ w = L.Grow() })
+        for i = #list, 1, -1 do     -- backwards, so a late arrival lands on the inside and moves nothing
+            if list[i].far then LayoutItem(list[i], gap) end
+        end
     L.Close()
 end
 
@@ -231,8 +232,11 @@ local function DrawAnchorLines(self, scale)
         local anchor = self.anchors[name]
         if anchor and IsValid(group) then
             local gx, gy = group:GetPos()
-            -- a group above the gun is met at its foot, so the line never runs under its own options
-            local tx, ty = gx + 10 * scale, gy + (group.above and group:GetTall() + 6 * scale or 13 * scale)
+            local left, right = gx + 10 * scale, gx + group:GetWide() + 10 * scale
+            local ty = gy + 13 * scale
+
+            -- from below the line meets the title on the end facing the gun, or it would run under the options
+            local tx = (anchor.y > ty and anchor.x > (left + right) * 0.5) and right or left
             Line(anchor.x, anchor.y, tx, ty, 1, COL_LINE)
             Ring(anchor.x, anchor.y, 7 * scale, COL_LINE)
             Ring(tx, ty, 7 * scale, COL_LINE)

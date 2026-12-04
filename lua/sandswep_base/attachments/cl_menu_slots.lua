@@ -6,9 +6,10 @@ local BuildPreview = Internal.BuildPreview
 local Leaf, StoreRect, Place, CrossIcon = Internal.Leaf, Internal.StoreRect, Internal.Place, Internal.CrossIcon
 local L = rtxlib.layout
 
-local SLOT_SIDE      = { optic = "right", muzzle = "top", barrel = "top", frontsight = "top", sight = "top", finish = "top" }
+local SLOT_SIDE      = { optic = "top", muzzle = "top", barrel = "top", frontsight = "top", sight = "top", finish = "top" }
 local SLOT_ORDER     = { muzzle = 1, barrel = 2, frontsight = 3, optic = 4, sight = 5, finish = 6,
     tactical = 1, underbarrel = 2, magazine = 3 }
+local SLOT_KEEP      = { optic = true }      -- never pushed out of its band when the band runs out of room
 local MENU_MAX_ROWS  = 10
 
 local function CollectSlotEntries(wep, slots)
@@ -328,6 +329,7 @@ local function BuildSlotGroup(ctx, entry)
     group.side = first.MenuPos and "fixed" or first.MenuSide or SLOT_SIDE[entry.key] or "bottom"
     group.order = (first.MenuOrder or SLOT_ORDER[entry.key] or 50) + (first.RequiresSlot and 100 or 0)
     group.menuPos = first.MenuPos
+    group.keep = SLOT_KEEP[entry.key]
     group.Paint = function(self, w, h)
         local slotName = ActiveSlot()
         local slot = slots[slotName]

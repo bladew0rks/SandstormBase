@@ -59,7 +59,7 @@ end
 local function GroupItems(frame)
     local items, byKey = {}, {}
     for key, group in pairs(frame.groups) do
-        local item = { key = key, id = "group:" .. key, group = group, side = group.side, order = group.order }
+        local item = { key = key, id = "group:" .. key, group = group, side = group.side, order = group.order, keep = group.keep }
         byKey[key] = item
         items[#items + 1] = item
     end
@@ -96,15 +96,18 @@ local function ArrangeGroups(st, availW, gap)
     for _, side in ipairs(BAND_SIDES) do
         local list = rows[side]
 
-        local used = 0
-        for i = 1, #list do
-            used = used + ItemWidth(list[i]) + (i > 1 and gap or 0)
-            if used > availW and i > 1 then     -- whatever the band cannot hold moves over the summary
-                for j = i, #list do
-                    right[#right + 1] = list[j]
-                    list[j] = nil
-                end
-                break
+        local used = -gap
+        for _, item in ipairs(list) do used = used + ItemWidth(item) + gap end
+
+        local at = #right + 1
+        for i = #list, 2, -1 do     -- whatever the band cannot hold moves over the summary, last in line first
+            if used <= availW then break end
+
+            local item = list[i]
+            if not item.keep then
+                used = used - ItemWidth(item) - gap
+                table.remove(list, i)
+                table.insert(right, at, item)
             end
         end
     end

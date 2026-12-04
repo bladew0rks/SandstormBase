@@ -3,7 +3,7 @@ local COL_TEXT, COL_DIM, COL_ROW, COL_ROW_HI = Internal.COL_TEXT, Internal.COL_D
 local COL_ROW_OFF, COL_OFF, COL_RED = Internal.COL_ROW_OFF, Internal.COL_OFF, Internal.COL_RED
 local SpacedWidth, DrawSpaced, Truncate = Internal.SpacedWidth, Internal.DrawSpaced, Internal.Truncate
 local BuildPreview = Internal.BuildPreview
-local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
+local Leaf, StoreRect, Place, CrossIcon = Internal.Leaf, Internal.StoreRect, Internal.Place, Internal.CrossIcon
 local L = rtxlib.layout
 
 local SLOT_SIDE      = { optic = "right", muzzle = "top", barrel = "top", frontsight = "top", sight = "top", finish = "top" }
@@ -242,11 +242,7 @@ local function AddOptionRow(ctx, canvas, slotName, id, def, row)
 
         surface.SetDrawColor(self:IsHovered() and Color(225, 70, 52) or COL_RED)
         surface.DrawRect(0, 0, w, h)
-
-        surface.SetDrawColor(COL_TEXT.r, COL_TEXT.g, COL_TEXT.b, COL_TEXT.a)
-        local inset = math.Round(w * 0.28)
-        surface.DrawLine(inset, inset, w - inset, h - inset)
-        surface.DrawLine(w - inset, inset, inset, h - inset)
+        CrossIcon(w, h, COL_TEXT)
     end
     removeBtn.DoClick = function()
         if not IsValid(wep) or wep:GetSlotAttachment(slotName) ~= id then return end

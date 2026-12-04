@@ -10,6 +10,12 @@ UI.COL_OUTLINE = Color(235, 230, 215, 150)
 UI.COL_RED     = Color(196, 52, 38)
 UI.COL_CROSS   = Color(235, 230, 215, 120)
 
+UI.MAT_CROSS = Material("sandswep/ui/cross.png", "smooth mips")
+UI.MAT_RING  = Material("sandswep/ui/ring.png", "smooth mips")
+
+local MAT_LINES = {}
+for width = 1, 6 do MAT_LINES[width] = Material("sandswep/ui/line" .. width .. ".png", "smooth") end
+
 local cvScale
 function UI.S(x)
     cvScale = cvScale or GetConVar("cl_sandswep_hud_scale")
@@ -78,6 +84,24 @@ function UI.ThickLine(x1, y1, x2, y2, width, col, alpha)
     }
     surface.DrawPoly(quad)
     surface.DrawPoly({ quad[4], quad[3], quad[2], quad[1] })
+end
+
+function UI.Icon(mat, x, y, w, h, col, alpha)
+    surface.SetMaterial(mat)
+    surface.SetDrawColor(col.r, col.g, col.b, (col.a or 255) * (alpha or 1))
+    surface.DrawTexturedRect(x, y, w, h)
+end
+
+-- each strip is its line plus a clear texel either side, so the filtered edge is what smooths it at any angle
+function UI.Line(x1, y1, x2, y2, width, col, alpha)
+    local dx, dy = x2 - x1, y2 - y1
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 1 then return end
+
+    width = math.Clamp(math.Round(width), 1, #MAT_LINES)
+    surface.SetMaterial(MAT_LINES[width])
+    surface.SetDrawColor(col.r, col.g, col.b, (col.a or 255) * (alpha or 1))
+    surface.DrawTexturedRectRotated((x1 + x2) * 0.5, (y1 + y2) * 0.5, len, width + 2, -math.deg(math.atan2(dy, dx)))
 end
 
 function UI.InputBlocked(ownMenu)

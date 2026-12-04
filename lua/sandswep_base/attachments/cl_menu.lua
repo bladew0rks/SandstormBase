@@ -1,6 +1,6 @@
 local Internal = SandSwep.AttInternal
 local COL_TEXT, COL_DIM, COL_RED, COL_LINE = Internal.COL_TEXT, Internal.COL_DIM, Internal.COL_RED, Internal.COL_LINE
-local Fonts, DrawSpaced, Ring, MenuButton = Internal.Fonts, Internal.DrawSpaced, Internal.Ring, Internal.MenuButton
+local Fonts, DrawSpaced, Ring, Line, MenuButton = Internal.Fonts, Internal.DrawSpaced, Internal.Ring, Internal.Line, Internal.MenuButton
 local RemovePreview, AnchorPos = Internal.RemovePreview, Internal.AnchorPos
 local RebuildSlots, OpenPresets = Internal.RebuildSlots, Internal.OpenPresets
 local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
@@ -223,14 +223,12 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
 end
 
 local function DrawAnchorLines(self, scale)
-    surface.SetDrawColor(COL_LINE.r, COL_LINE.g, COL_LINE.b, COL_LINE.a)
     for name, group in pairs(self.groups) do
         local anchor = self.anchors[name]
         if anchor and IsValid(group) then
             local gx, gy = group:GetPos()
             local tx, ty = gx + 10 * scale, gy + 13 * scale
-            surface.SetDrawColor(COL_LINE.r, COL_LINE.g, COL_LINE.b, COL_LINE.a)
-            surface.DrawLine(anchor.x, anchor.y, tx, ty)
+            Line(anchor.x, anchor.y, tx, ty, 1, COL_LINE)
             Ring(anchor.x, anchor.y, 7 * scale, COL_LINE)
             Ring(tx, ty, 7 * scale, COL_LINE)
         end

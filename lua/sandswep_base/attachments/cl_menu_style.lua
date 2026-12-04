@@ -53,8 +53,8 @@ local function Truncate(text, font, spacing, maxW)
 end
 
 local function Ring(x, y, radius, col)
-    surface.DrawCircle(x, y, radius, col.r, col.g, col.b, col.a)
-    surface.DrawCircle(x, y, radius * 0.45, col.r, col.g, col.b, col.a)
+    local half = radius * 32 / 29      -- the ring stops short of the texture edge
+    UI.Icon(UI.MAT_RING, x - half, y - half, half * 2, half * 2, col)
 end
 
 local function Leaf(cfg)
@@ -99,16 +99,14 @@ local function MenuButton(scale, parent, text, onClick, isOn)
 end
 
 local function CrossIcon(w, h, col)
-    surface.SetDrawColor(col.r, col.g, col.b, col.a)
-    local inset = math.Round(w * 0.3)
-    surface.DrawLine(inset, inset, w - inset, h - inset)
-    surface.DrawLine(w - inset, inset, inset, h - inset)
+    local inset = math.Round(w * 0.24)
+    UI.Icon(UI.MAT_CROSS, inset, inset, w - inset * 2, h - inset * 2, col)
 end
 
 SandSwep.AttInternal = {
     COL_TEXT = COL_TEXT, COL_DIM = COL_DIM, COL_ROW = COL_ROW, COL_ROW_HI = COL_ROW_HI,
     COL_ROW_OFF = COL_ROW_OFF, COL_OFF = COL_OFF, COL_RED = COL_RED, COL_LINE = COL_LINE,
     Fonts = Fonts, SpacedWidth = SpacedWidth, DrawSpaced = DrawSpaced, Truncate = Truncate,
-    Ring = Ring, MenuButton = MenuButton, CrossIcon = CrossIcon,
+    Ring = Ring, Line = UI.Line, MenuButton = MenuButton, CrossIcon = CrossIcon,
     Leaf = Leaf, StoreRect = StoreRect, Place = Place,
 }

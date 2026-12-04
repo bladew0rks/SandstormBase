@@ -3,17 +3,8 @@ local COL_TEXT, COL_DIM, COL_RED, COL_LINE = Internal.COL_TEXT, Internal.COL_DIM
 local Fonts, DrawSpaced, Ring, MenuButton = Internal.Fonts, Internal.DrawSpaced, Internal.Ring, Internal.MenuButton
 local RemovePreview, AnchorPos = Internal.RemovePreview, Internal.AnchorPos
 local RebuildSlots, OpenPresets = Internal.RebuildSlots, Internal.OpenPresets
-
-local function SummaryLayout(h, rows, scale)
-    local fixed = (62 + 36 + 16 + 8 + 30) * scale
-    local top, bottom = h * 0.60, h * 0.97
-    local row = math.Clamp((bottom - top - fixed) / math.max(rows, 1), 19 * scale, 28 * scale)
-
-    local need = fixed + rows * row
-    if top + need > bottom then top = math.max(h * 0.30, bottom - need) end
-
-    return top, row
-end
+local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
+local L = rtxlib.layout
 
 local GUN_SPAN, GUN_X, GUN_Y = 0.418, 0.38, 0.49
 local MENU_GUN_LENGTH = 34
@@ -231,59 +222,108 @@ local function DrawAnchorLines(self, scale)
     end
 end
 
-local function DrawSummary(wep, scale, w, h)
-    if not IsValid(wep) then return end
+local BUTTON_ORDER = { "presets", "shuffle", "reset" }
 
-    local px, pw = w * 0.635, w * 0.33
-    local slots = wep:GetAttachmentSlots()
-    local names = {}
-    for name, slot in pairs(slots) do
-        if not slot.Hidden then names[#names + 1] = name end
+local function SummaryRows(wep)
+    local rows = {}
+    for name, slot in pairs(wep:GetAttachmentSlots()) do
+        if not slot.Hidden then rows[#rows + 1] = { name = name, id = "row:" .. name } end
     end
-    table.sort(names)
+    table.sort(rows, function(a, b) return a.name < b.name end)
 
-    local top, row = SummaryLayout(h, #names, scale)
-    local py = top
-    DrawSpaced("ATTACHMENTS", "SandAtt_Big", px, py, COL_TEXT, 1)
-    py = py + 62 * scale
+    return rows
+end
+
+local function LayoutSummary(st)
+    local scale, rows = st.scale, st.summary
+    local rowMin, rowMax = math.Round(19 * scale), math.Round(28 * scale)
+    local listPad = { math.Round(12 * scale), math.Round(10 * scale), math.Round(12 * scale), math.Round(6 * scale) }
+
+    L.Open({ w = L.Grow(), h = L.Grow(), direction = "column", alignY = "bottom" })
+        Leaf({ id = "title", w = L.Grow(), h = math.Round(62 * scale) })
+        Leaf({ id = "bar", w = L.Grow(), h = math.Round(36 * scale) })
+
+        L.Open({ id = "list", w = L.Grow(), h = L.Grow(0, #rows * rowMax + listPad[2] + listPad[4]), direction = "column", padding = listPad })
+            for _, row in ipairs(rows) do
+                Leaf({ id = row.id, w = L.Grow(), h = L.Grow(rowMin, rowMax) })
+            end
+        L.Close()
+
+        L.Open({ w = L.Grow(), padding = { 0, math.Round(8 * scale), 0, 0 }, gap = st.btnGap })
+            for _, id in ipairs(BUTTON_ORDER) do
+                Leaf({ id = id, w = L.Grow(), h = st.btnH })
+            end
+        L.Close()
+    L.Close()
+end
+
+local function StoreSummary(st)
+    local rects = st.rects
+    StoreRect(rects, "title")
+    StoreRect(rects, "bar")
+    StoreRect(rects, "list")
+    for _, row in ipairs(st.summary) do StoreRect(rects, row.id) end
+
+    for id, btn in pairs(st.buttons) do Place(btn, id) end
+end
+
+local function SolveLayout(st)
+    local frame, scale = st.frame, st.scale
+    local w, h = frame:GetSize()
+
+    L.Begin(w, h)
+    L.Open({ w = w, h = h, padding = { w * 0.02, h * 0.03, w * 0.035, h * 0.03 }, gap = math.Round(24 * scale) })
+        Leaf({ w = L.Grow(), h = L.Grow() })
+
+        L.Open({ w = math.Round(w * 0.33), h = L.Grow(), direction = "column" })
+            LayoutSummary(st)
+        L.Close()
+    L.Close()
+    L.End()
+
+    StoreSummary(st)
+end
+
+local function DrawSummary(st)
+    local wep, scale, rects = st.wep, st.scale, st.rects
+    local title, bar, list = rects.title, rects.bar, rects.list
+    if not IsValid(wep) or not title then return end
+
+    DrawSpaced("ATTACHMENTS", "SandAtt_Big", title.x, title.y, COL_TEXT, 1)
 
     surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
-    surface.DrawRect(px, py, pw, 36 * scale)
-    DrawSpaced(string.upper(wep:GetPrintName() or ""), "SandAtt_Bar", px + 10 * scale, py + 4 * scale, COL_TEXT, 1)
-    py = py + 36 * scale
+    surface.DrawRect(bar.x, bar.y, bar.w, bar.h)
+    DrawSpaced(string.upper(wep:GetPrintName() or ""), "SandAtt_Bar", bar.x + 10 * scale, bar.y + 4 * scale, COL_TEXT, 1)
 
     surface.SetDrawColor(20, 20, 20, 200)
-    surface.DrawRect(px, py, pw, #names * row + 16 * scale)
-    py = py + 10 * scale
+    surface.DrawRect(list.x, list.y, list.w, list.h)
 
-    for _, slotName in ipairs(names) do
-        local slot = slots[slotName]
-        local id = wep:GetSlotAttachment(slotName)
+    local slots = wep:GetAttachmentSlots()
+    for _, row in ipairs(st.summary) do
+        local slot, rect = slots[row.name], rects[row.id]
+        local id = wep:GetSlotAttachment(row.name)
         local def = id and SandSwep.Attachments[id]
         local fallback = slot.Fallback and SandSwep.Attachments[slot.Fallback]
         local value = def and def.Name or slot.NoneName or (fallback and fallback.Name) or "None"
-        DrawSpaced(string.upper(slot.Name or slotName), "SandAtt_Small", px + 12 * scale, py, COL_DIM, 2)
-        DrawSpaced(string.upper(value), "SandAtt_Small", px + pw - 12 * scale, py, def and COL_TEXT or COL_DIM, 2, true)
-        py = py + row
+        DrawSpaced(string.upper(slot.Name or row.name), "SandAtt_Small", rect.x, rect.y, COL_DIM, 2)
+        DrawSpaced(string.upper(value), "SandAtt_Small", rect.x + rect.w, rect.y, def and COL_TEXT or COL_DIM, 2, true)
     end
 end
 
-local function AddMenuButtons(st, visible)
-    local frame, scale, btnH, btnGap = st.frame, st.scale, st.btnH, st.btnGap
+local function AddMenuButtons(st)
+    local frame, scale = st.frame, st.scale
 
-    local summaryX, summaryW = math.Round(ScrW() * 0.635), math.Round(ScrW() * 0.33)
-    local sumTop, sumRow = SummaryLayout(ScrH(), visible, scale)
-    local btnY = math.Round(sumTop + (62 + 36 + 16 + 8) * scale + visible * sumRow)
-    local btnW = math.floor((summaryW - btnGap * 2) / 3)
-    MenuButton(scale, frame, "PRESETS", summaryX, btnY, btnW, btnH, function() OpenPresets(st) end, function() return IsValid(st.presetPanel) end)
-    MenuButton(scale, frame, "SHUFFLE", summaryX + btnW + btnGap, btnY, btnW, btnH, function()
-        RunConsoleCommand("sandswep_shuffle")
-        SandSwep.UISound("ui_attach")
-    end)
-    MenuButton(scale, frame, "RESET", summaryX + (btnW + btnGap) * 2, btnY, btnW, btnH, function()
-        RunConsoleCommand("sandswep_resetatts")
-        SandSwep.UISound("ui_remove")
-    end)
+    st.buttons = {
+        presets = MenuButton(scale, frame, "PRESETS", function() OpenPresets(st) end, function() return IsValid(st.presetPanel) end),
+        shuffle = MenuButton(scale, frame, "SHUFFLE", function()
+            RunConsoleCommand("sandswep_shuffle")
+            SandSwep.UISound("ui_attach")
+        end),
+        reset = MenuButton(scale, frame, "RESET", function()
+            RunConsoleCommand("sandswep_resetatts")
+            SandSwep.UISound("ui_remove")
+        end),
+    }
 end
 
 function SandSwep.OpenAttachMenu(wep)
@@ -312,15 +352,12 @@ function SandSwep.OpenAttachMenu(wep)
         RunConsoleCommand("sandswep_menu", "0")
     end
 
-    local st = { frame = frame, wep = wep, preview = preview, scale = scale }
+    local st = { frame = frame, wep = wep, preview = preview, scale = scale, rects = {} }
     local function Rebuild() RebuildSlots(st) end
     frame.Rebuild = Rebuild
     Rebuild()
 
-    local visible = 0
-    for _, slot in pairs(wep:GetAttachmentSlots()) do
-        if not slot.Hidden then visible = visible + 1 end
-    end
+    st.summary = SummaryRows(wep)
     st.btnH, st.btnGap = math.Round(30 * scale), math.Round(6 * scale)
 
     local menuRemove = frame.OnRemove
@@ -329,7 +366,7 @@ function SandSwep.OpenAttachMenu(wep)
         if menuRemove then menuRemove(self) end
     end
 
-    AddMenuButtons(st, visible)
+    AddMenuButtons(st)
 
     frame.Think = function(self)
         local current = ActiveSandSwep()
@@ -340,6 +377,8 @@ function SandSwep.OpenAttachMenu(wep)
 
         local attKey = wep:GetAttData() .. "|" .. (wep.GetAttSkins and wep:GetAttSkins() or "")
         if attKey ~= self.lastKey then Rebuild() end
+
+        SolveLayout(st)
 
         if not self.layoutDone and next(self.anchors) then
             LayoutGroups(frame, scale)
@@ -357,7 +396,7 @@ function SandSwep.OpenAttachMenu(wep)
 
         DrawPreviewGun(self, preview, wep, w, h)
         DrawAnchorLines(self, scale)
-        DrawSummary(wep, scale, w, h)
+        DrawSummary(st)
     end
 end
 

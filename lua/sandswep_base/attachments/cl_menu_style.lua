@@ -1,4 +1,5 @@
 local UI = include("sandswep_base/ui/cl_ui.lua")
+local L = rtxlib.layout
 
 -- Client: attachment menu (hold C), Insurgency 2 style
 
@@ -56,11 +57,33 @@ local function Ring(x, y, radius, col)
     surface.DrawCircle(x, y, radius * 0.45, col.r, col.g, col.b, col.a)
 end
 
-local function MenuButton(scale, parent, text, x, y, w, h, onClick, isOn)
+local function Leaf(cfg)
+    L.Open(cfg)
+    L.Close()
+end
+
+local function StoreRect(rects, id)
+    local rect = rects[id]
+    if not rect then
+        rect = {}
+        rects[id] = rect
+    end
+
+    local x, y, w, h = L.Get(id)
+    rect.x, rect.y, rect.w, rect.h = math.Round(x), math.Round(y), math.Round(w), math.Round(h)
+
+    return rect
+end
+
+local function Place(pnl, id)
+    local x, y, w, h = L.Get(id)
+    pnl:SetPos(math.Round(x), math.Round(y))
+    pnl:SetSize(math.Round(w), math.Round(h))
+end
+
+local function MenuButton(scale, parent, text, onClick, isOn)
     local btn = vgui.Create("DButton", parent)
     btn:SetText("")
-    btn:SetPos(x, y)
-    btn:SetSize(w, h)
     btn.Paint = function(self, pw, ph)
         local on = isOn and isOn()
         surface.SetDrawColor(on and COL_RED or (self:IsHovered() and COL_ROW_HI or COL_ROW))
@@ -87,4 +110,5 @@ SandSwep.AttInternal = {
     COL_ROW_OFF = COL_ROW_OFF, COL_OFF = COL_OFF, COL_RED = COL_RED, COL_LINE = COL_LINE,
     Fonts = Fonts, SpacedWidth = SpacedWidth, DrawSpaced = DrawSpaced, Truncate = Truncate,
     Ring = Ring, MenuButton = MenuButton, CrossIcon = CrossIcon,
+    Leaf = Leaf, StoreRect = StoreRect, Place = Place,
 }

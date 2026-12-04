@@ -279,13 +279,16 @@ local function AddPresetActions(ps)
 
     local y = pad + closeSz + math.Round(14 * scale)
     local half = math.floor((inner - btnGap) / 2)
-    MenuButton(scale, panel, "COPY CODE", pad, y, half, btnH, function()
+    local copy = MenuButton(scale, panel, "COPY CODE", function()
         if not IsValid(wep) then return end
         SetClipboardText(EncodeCode(wep:GetClass(), wep:GetAttData(), wep:GetAttSkins() or ""))
         SandSwep.UISound("ui_select")
         Flash(panel, "CODE COPIED")
     end)
-    MenuButton(scale, panel, "PASTE CODE", pad + half + btnGap, y, half, btnH, function()
+    copy:SetPos(pad, y)
+    copy:SetSize(half, btnH)
+
+    local paste = MenuButton(scale, panel, "PASTE CODE", function()
         Derma_StringRequest("Paste code", "Paste a sandswep attachment code", "", function(text)
             local _, att, skins = DecodeCode(text)
             if not att then
@@ -297,13 +300,17 @@ local function AddPresetActions(ps)
             SandSwep.UISound("ui_attach")
         end)
     end)
+    paste:SetPos(pad + half + btnGap, y)
+    paste:SetSize(half, btnH)
     y = y + btnH + btnGap
 
-    MenuButton(scale, panel, "+  SAVE CURRENT SETUP", pad, y, inner, btnH, function()
+    local save = MenuButton(scale, panel, "+  SAVE CURRENT SETUP", function()
         if not IsValid(wep) then return end
         Derma_StringRequest("Save preset", "Preset name (an existing name gets overwritten)", PresetLabel({ att = wep:GetAttData() }),
             function(text) if IsValid(panel) then SavePresetAs(ps, text) end end)
     end, function() return true end)
+    save:SetPos(pad, y)
+    save:SetSize(inner, btnH)
 
     return y + btnH + math.Round(14 * scale)
 end

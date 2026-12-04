@@ -299,7 +299,7 @@ local function SolveLayout(st)
             LayoutBand(rows.bottom, "top", gap)
         L.Close()
 
-        L.Open({ w = rightW, h = L.Grow(), direction = "column", gap = gap })
+        L.Open({ id = "side", w = rightW, h = L.Grow(), direction = "column", gap = gap })
             L.Open({ w = L.Grow(), wrap = true, clip = true, gap = gap })    -- clip lets it give way before the summary does
                 for _, item in ipairs(rows.right) do LayoutItem(item, gap) end
             L.Close()
@@ -312,6 +312,7 @@ local function SolveLayout(st)
 
     StoreSummary(st)
     StoreRect(st.rects, "gun")
+    StoreRect(st.rects, "side")
     for _, item in ipairs(st.items) do
         local x, y = L.Get(item.id)
         item.group:SetPos(math.Round(x), math.Round(y))

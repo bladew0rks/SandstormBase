@@ -3,6 +3,8 @@ local COL_TEXT, COL_DIM, COL_ROW, COL_ROW_HI = Internal.COL_TEXT, Internal.COL_D
 local COL_RED, COL_LINE = Internal.COL_RED, Internal.COL_LINE
 local DrawSpaced, Truncate = Internal.DrawSpaced, Internal.Truncate
 local MenuButton, CrossIcon = Internal.MenuButton, Internal.CrossIcon
+local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
+local L = rtxlib.layout
 
 local PRESET_DIR = "sandswep/presets"
 local SPAWN_FILE = PRESET_DIR .. "/_spawn.json"
@@ -259,15 +261,46 @@ local function SavePresetAs(ps, name)
     RefreshPresetList(ps)
 end
 
+local function LayoutPresets(ps)
+    local scale, pad, side = ps.scale, ps.pad, ps.side
+    local btnH, btnGap = ps.st.btnH, ps.st.btnGap
+    local margin, closeSz = math.Round(14 * scale), math.Round(30 * scale)
+
+    L.Begin(ScrW(), ScrH())
+    L.Open({ w = side.w, h = side.h, direction = "column", padding = pad })
+        L.Open({ w = L.Grow(), alignX = "right" })
+            Leaf({ id = "close", w = closeSz, h = closeSz })
+        L.Close()
+
+        L.Open({ w = L.Grow(), direction = "column", padding = { 0, margin, 0, margin }, gap = btnGap })
+            L.Open({ w = L.Grow(), gap = btnGap })
+                Leaf({ id = "copy", w = L.Grow(), h = btnH })
+                Leaf({ id = "paste", w = L.Grow(), h = btnH })
+            L.Close()
+            Leaf({ id = "save", w = L.Grow(), h = btnH })
+        L.Close()
+
+        Leaf({ id = "list", w = L.Grow(), h = L.Grow() })
+
+        L.Open({ w = L.Grow(), padding = { 0, pad, 0, 0 } })
+            Leaf({ id = "label", w = math.Round(150 * scale), h = btnH })
+            Leaf({ id = "combo", w = L.Grow(), h = btnH })
+        L.Close()
+    L.Close()
+    L.End()
+
+    local rects = ps.rects
+    StoreRect(rects, "close")
+    StoreRect(rects, "list")
+    StoreRect(rects, "label")
+end
+
 local function AddPresetActions(ps)
     local st, wep, panel, scale = ps.st, ps.wep, ps.panel, ps.scale
-    local panelW, pad, inner, closeSz = ps.panelW, ps.pad, ps.inner, ps.closeSz
-    local btnH, btnGap = st.btnH, st.btnGap
 
     local close = vgui.Create("DButton", panel)
     close:SetText("")
-    close:SetPos(panelW - pad - closeSz, pad)
-    close:SetSize(closeSz, closeSz)
+    Place(close, "close")
     close.Paint = function(self, w, h)
         surface.SetDrawColor(self:IsHovered() and COL_ROW_HI or COL_ROW)
         surface.DrawRect(0, 0, w, h)
@@ -277,16 +310,13 @@ local function AddPresetActions(ps)
     end
     close.DoClick = function() ClosePresets(st) end
 
-    local y = pad + closeSz + math.Round(14 * scale)
-    local half = math.floor((inner - btnGap) / 2)
     local copy = MenuButton(scale, panel, "COPY CODE", function()
         if not IsValid(wep) then return end
         SetClipboardText(EncodeCode(wep:GetClass(), wep:GetAttData(), wep:GetAttSkins() or ""))
         SandSwep.UISound("ui_select")
         Flash(panel, "CODE COPIED")
     end)
-    copy:SetPos(pad, y)
-    copy:SetSize(half, btnH)
+    Place(copy, "copy")
 
     local paste = MenuButton(scale, panel, "PASTE CODE", function()
         Derma_StringRequest("Paste code", "Paste a sandswep attachment code", "", function(text)
@@ -300,28 +330,21 @@ local function AddPresetActions(ps)
             SandSwep.UISound("ui_attach")
         end)
     end)
-    paste:SetPos(pad + half + btnGap, y)
-    paste:SetSize(half, btnH)
-    y = y + btnH + btnGap
+    Place(paste, "paste")
 
     local save = MenuButton(scale, panel, "+  SAVE CURRENT SETUP", function()
         if not IsValid(wep) then return end
         Derma_StringRequest("Save preset", "Preset name (an existing name gets overwritten)", PresetLabel({ att = wep:GetAttData() }),
             function(text) if IsValid(panel) then SavePresetAs(ps, text) end end)
     end, function() return true end)
-    save:SetPos(pad, y)
-    save:SetSize(inner, btnH)
-
-    return y + btnH + math.Round(14 * scale)
+    Place(save, "save")
 end
 
-local function AddPresetBrowser(ps, y, footerY)
+local function AddPresetBrowser(ps)
     local panel, class, scale = ps.panel, ps.class, ps.scale
-    local pad, inner, btnH = ps.pad, ps.inner, ps.st.btnH
 
     local scroller = vgui.Create("DScrollPanel", panel)
-    scroller:SetPos(pad, y)
-    scroller:SetSize(inner, footerY - pad - y)
+    Place(scroller, "list")
     ps.scroller = scroller
 
     local vbar = scroller:GetVBar()
@@ -333,10 +356,8 @@ local function AddPresetBrowser(ps, y, footerY)
         surface.DrawRect(0, 0, w, h)
     end
 
-    local labelW = math.Round(150 * scale)
     local combo = vgui.Create("DComboBox", panel)
-    combo:SetPos(pad + labelW, footerY)
-    combo:SetSize(inner - labelW, btnH)
+    Place(combo, "combo")
     combo:SetFont("SandAtt_Item")
     combo:SetTextColor(COL_TEXT)
     combo.Paint = function(_, w, h)
@@ -361,36 +382,35 @@ local function OpenPresets(st)
         return
     end
 
-    local frame, wep, scale, btnH = st.frame, st.wep, st.scale, st.btnH
-    if not IsValid(wep) then return end
+    local frame, wep, scale, side = st.frame, st.wep, st.scale, st.rects.side
+    if not IsValid(wep) or not side then return end
 
     frame.pinned = true
     frame:SetMouseInputEnabled(false)
 
     local class = wep:GetClass()
     local list = LoadPresets(class)
-    local panelW, panelH = math.Round(ScrW() * 0.33), math.Round(ScrH() * 0.92)
     local pad = math.Round(16 * scale)
-    local inner = panelW - pad * 2
-    local closeSz = math.Round(30 * scale)
 
     local panel = vgui.Create("DPanel")
     st.presetPanel = panel
     panel:MakePopup()
-    panel:SetPos(math.Round(ScrW() * 0.635), math.Round(ScrH() * 0.04))
-    panel:SetSize(panelW, panelH)
+    panel:SetPos(side.x, side.y)
+    panel:SetSize(side.w, side.h)
 
+    local rects = {}
     local ps = {
         st = st, wep = wep, scale = scale, class = class, list = list, panel = panel,
-        panelW = panelW, pad = pad, inner = inner, closeSz = closeSz,
+        pad = pad, side = side, rects = rects,
     }
 
-    local y = AddPresetActions(ps)
-    local sepY = y - math.Round(7 * scale)
-
-    local footerY = panelH - pad - btnH
-    AddPresetBrowser(ps, y, footerY)
+    LayoutPresets(ps)
+    AddPresetActions(ps)
+    AddPresetBrowser(ps)
     RefreshPresetList(ps)
+
+    local close, browser, label = rects.close, rects.list, rects.label
+    local sepY = browser.y - math.Round(7 * scale)
 
     panel.Paint = function(_, w, h)
         surface.SetDrawColor(14, 14, 14, 240)
@@ -398,16 +418,16 @@ local function OpenPresets(st)
         DrawSpaced("PRESETS", "SandAtt_Slot", pad, pad, COL_TEXT, 1)
 
         if panel.flash and RealTime() - panel.flashT < 2 then
-            DrawSpaced(panel.flash, "SandAtt_Small", w - pad - closeSz - math.Round(12 * scale), pad + math.Round(9 * scale), COL_DIM, 2, true)
+            DrawSpaced(panel.flash, "SandAtt_Small", close.x - math.Round(12 * scale), pad + math.Round(9 * scale), COL_DIM, 2, true)
         end
 
         surface.SetDrawColor(COL_LINE.r, COL_LINE.g, COL_LINE.b, COL_LINE.a)
-        surface.DrawRect(pad, sepY, inner, math.max(1, math.Round(scale)))
+        surface.DrawRect(browser.x, sepY, browser.w, math.max(1, math.Round(scale)))
         if #list == 0 then
             DrawSpaced("NO PRESETS YET", "SandAtt_Small", pad, sepY + math.Round(16 * scale), COL_DIM, 2)
         end
 
-        DrawSpaced("SPAWN WITH:", "SandAtt_Item", pad, footerY + (btnH - draw.GetFontHeight("SandAtt_Item")) / 2, COL_TEXT, math.Round(2 * scale))
+        DrawSpaced("SPAWN WITH:", "SandAtt_Item", label.x, label.y + (label.h - draw.GetFontHeight("SandAtt_Item")) / 2, COL_TEXT, math.Round(2 * scale))
     end
 end
 

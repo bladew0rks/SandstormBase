@@ -6,6 +6,7 @@ local RebuildSlots, OpenPresets = Internal.RebuildSlots, Internal.OpenPresets
 local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
 local L = rtxlib.layout
 
+local UPDATE_INTERVAL = 1 / 60
 local GUN_SPAN = 0.64
 local MENU_GUN_LENGTH = 34
 
@@ -374,6 +375,7 @@ function SandSwep.OpenAttachMenu(wep)
     frame:MakePopup()
     frame:SetKeyboardInputEnabled(false)   -- so releasing C still closes it
     frame.startTime = SysTime()
+    frame.lastUpdate, frame.tick = 0, 0
     frame.pv = { atts = {} }
     frame.groups = {}
     frame.anchors = {}
@@ -407,6 +409,10 @@ function SandSwep.OpenAttachMenu(wep)
     AddMenuButtons(st)
 
     frame.Think = function(self)
+        local now = SysTime()
+        if now - self.lastUpdate < UPDATE_INTERVAL then return end
+        self.lastUpdate, self.tick = now, self.tick + 1
+
         local current = ActiveSandSwep()
         if current ~= wep or CustomizeBlocked(wep) then
             SandSwep.CloseAttachMenu()

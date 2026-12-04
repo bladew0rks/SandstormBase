@@ -154,7 +154,7 @@ local function AddSkinButtons(ctx, canvas, slotName, id, def, y)
 end
 
 local function AddOptionRow(ctx, canvas, slotName, id, def, y)
-    local wep, scale = ctx.wep, ctx.scale
+    local frame, wep, scale = ctx.frame, ctx.wep, ctx.scale
     local rowW, rowH = ctx.rowW, ctx.rowH
 
     local btn = vgui.Create("DButton", canvas)
@@ -167,6 +167,9 @@ local function AddOptionRow(ctx, canvas, slotName, id, def, y)
         return wep:GetAttachBlock(slotName, id)
     end
     btn.Think = function(self)
+        if self.tick == frame.tick then return end
+        self.tick = frame.tick
+
         local reason = Blocked()
         if reason ~= self.blockReason then
             self.blockReason = reason

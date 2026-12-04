@@ -45,6 +45,7 @@ local cvVMOffZ = CreateClientConVar("cl_sandswep_vm_offset_z", "0", true, false,
 local cvSprintCam = CreateClientConVar("cl_sandswep_sprintcam", "1", true, false, "Sprint sway", 0, 3)
 local cvCamAnim = CreateClientConVar("cl_sandswep_cameraanim", "1", true, false, "Animation camera", 0, 3)
 local cvSway = CreateClientConVar("cl_sandswep_sway", "1", true, false, "Viewmodel sway when turning (free aim off)", 0, 3)
+local cvSwayInvert = CreateClientConVar("cl_sandswep_sway_invert", "0", true, false, "Turn sway leads the turn instead of trailing it", 0, 1)
 
 local Smoothstep, Damp = SandSwep.Math.Smoothstep, SandSwep.Math.Damp
 
@@ -516,6 +517,7 @@ local function UpdateLookSway(wep, aimT)
     wep._swayRateP, wep._swayRateY = rateP, rateY
 
     local lag = SWAY_LAG * scale * Lerp(aimT, 1, SWAY_AIM_SCALE)
+    if cvSwayInvert:GetBool() then lag = -lag end
     local limit = SWAY_MAX * scale
     local targetP = limit * math.tanh(-rateP * lag / limit)
     local targetY = limit * math.tanh(-rateY * lag / limit)

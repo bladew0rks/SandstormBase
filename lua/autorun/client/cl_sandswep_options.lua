@@ -155,11 +155,12 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Idle breathing", "cl_sandswep_breath", 0, 3, 2)
         panel:NumSlider("Sprint sway", "cl_sandswep_sprintcam", 0, 3, 2)
         panel:NumSlider("Turn sway (free aim off)", "cl_sandswep_sway", 0, 3, 2)
+        panel:CheckBox("Invert turn sway", "cl_sandswep_sway_invert")
         panel:CheckBox("Centred bipod hold", "cl_sandswep_bipod_centered")
 
         ResetButton(panel, {"cl_sandswep_vmfov", "cl_sandswep_vmfov_aim", "cl_sandswep_vm_offset_x", "cl_sandswep_vm_offset_y",
             "cl_sandswep_vm_offset_z", "cl_sandswep_cameraanim", "cl_sandswep_bob", "cl_sandswep_breath", "cl_sandswep_sprintcam",
-            "cl_sandswep_sway", "cl_sandswep_bipod_centered"})
+            "cl_sandswep_sway", "cl_sandswep_sway_invert", "cl_sandswep_bipod_centered"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_scopes", "Scopes", "", "", function(panel)

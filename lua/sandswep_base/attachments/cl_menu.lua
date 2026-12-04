@@ -7,7 +7,7 @@ local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
 local L = rtxlib.layout
 
 local UPDATE_INTERVAL = 1 / 60
-local GUN_SPAN = 0.64
+local GUN_SPAN, GUN_ALIGN = 0.64, 0.56
 local MENU_GUN_LENGTH = 34
 
 local menu
@@ -161,7 +161,7 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
     local dist = gunLen / (2 * halfTan * GUN_SPAN * rect.w / w) * (cfg.Dist or 1)
     local visW = 2 * dist * halfTan
     local camRight = camFwd:Cross(up)
-    local gunX, gunY = (rect.x + rect.w * 0.5) / w, (rect.y + rect.h * 0.5) / h
+    local gunX, gunY = (rect.x + rect.w * GUN_ALIGN) / w, (rect.y + rect.h * 0.5) / h
 
     local offset = cfg.Offset or vector_origin
     local target = preview.center + fwd * offset.x + camRight * offset.y + up * offset.z

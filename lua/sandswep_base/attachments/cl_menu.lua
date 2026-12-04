@@ -49,19 +49,21 @@ end
 
 local BAND_SIDES = { "top", "bottom" }
 local STACK_UNDER = { ammo = "magazine" }
-local GUN_BAND = 0.43
+local GUN_BAND = 0.38
+
+local function ByOrder(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.key < b.key
+end
 
 local function GroupItems(frame)
-    local keys = table.GetKeys(frame.groups)
-    table.sort(keys)
-
     local items, byKey = {}, {}
-    for _, key in ipairs(keys) do
-        local group = frame.groups[key]
-        local item = { key = key, id = "group:" .. key, group = group, side = group.slot.MenuPos and "fixed" or group.side }
+    for key, group in pairs(frame.groups) do
+        local item = { key = key, id = "group:" .. key, group = group, side = group.side, order = group.order }
         byKey[key] = item
         items[#items + 1] = item
     end
+    table.sort(items, ByOrder)
 
     for key, under in pairs(STACK_UNDER) do
         local item, parent = byKey[key], byKey[under]
@@ -74,32 +76,25 @@ local function GroupItems(frame)
     return items
 end
 
-local function ByAnchor(a, b)
-    if a.anchorX ~= b.anchorX then return a.anchorX < b.anchorX end
-    return a.key < b.key
-end
-
 local function ItemWidth(item)
     local w = item.group:GetWide()
     return item.stack and math.max(w, item.stack.group:GetWide()) or w
 end
 
 local function ArrangeGroups(st, availW, gap)
-    local anchors, rows = st.frame.anchors, st.rows
+    local rows = st.rows
     for _, list in pairs(rows) do
         for i = #list, 1, -1 do list[i] = nil end
     end
 
     for _, item in ipairs(st.items) do
-        local anchor, list = anchors[item.key], rows[item.side]
-        item.anchorX = anchor and anchor.x or 0
+        local list = rows[item.side]
         if list then list[#list + 1] = item end
     end
 
     local right = rows.right
     for _, side in ipairs(BAND_SIDES) do
         local list = rows[side]
-        table.sort(list, ByAnchor)
 
         local used = 0
         for i = 1, #list do
@@ -129,13 +124,13 @@ local function LayoutItem(item, gap)
 end
 
 local function LayoutBand(list, alignY, gap)
-    L.Open({ w = L.Grow(), h = L.Grow(), alignY = alignY, gap = gap })
+    L.Open({ w = L.Grow(), h = L.Percent((1 - GUN_BAND) * 0.5), alignY = alignY, clip = true, gap = gap })
         for _, item in ipairs(list) do LayoutItem(item, gap) end
     L.Close()
 end
 
 local function LayoutFixed(item, w, h)
-    local group, pos = item.group, item.group.slot.MenuPos
+    local group, pos = item.group, item.group.menuPos
     local gw, gt = group:GetWide(), group:GetTall()
 
     Leaf({ id = item.id, w = gw, h = gt, floating = {
@@ -249,16 +244,15 @@ end
 
 local function LayoutSummary(st)
     local scale, rows = st.scale, st.summary
-    local rowMin, rowMax = math.Round(19 * scale), math.Round(28 * scale)
     local listPad = { math.Round(12 * scale), math.Round(10 * scale), math.Round(12 * scale), math.Round(6 * scale) }
 
-    L.Open({ w = L.Grow(), h = L.Grow(), direction = "column", alignY = "bottom" })
+    L.Open({ w = L.Grow(), direction = "column" })
         Leaf({ id = "title", w = L.Grow(), h = math.Round(62 * scale) })
         Leaf({ id = "bar", w = L.Grow(), h = math.Round(36 * scale) })
 
-        L.Open({ id = "list", w = L.Grow(), h = L.Grow(0, #rows * rowMax + listPad[2] + listPad[4]), direction = "column", padding = listPad })
+        L.Open({ id = "list", w = L.Grow(), direction = "column", padding = listPad })
             for _, row in ipairs(rows) do
-                Leaf({ id = row.id, w = L.Grow(), h = L.Grow(rowMin, rowMax) })
+                Leaf({ id = row.id, w = L.Grow(), h = math.Round(26 * scale) })
             end
         L.Close()
 
@@ -298,7 +292,7 @@ local function SolveLayout(st)
         L.Close()
 
         L.Open({ id = "side", w = rightW, h = L.Grow(), direction = "column", gap = gap })
-            L.Open({ w = L.Grow(), wrap = true, clip = true, gap = gap })    -- clip lets it give way before the summary does
+            L.Open({ w = L.Grow(), h = L.Grow(), wrap = true, clip = true, alignY = "bottom", gap = gap })
                 for _, item in ipairs(rows.right) do LayoutItem(item, gap) end
             L.Close()
             LayoutSummary(st)

@@ -7,6 +7,8 @@ local Leaf, StoreRect, Place, CrossIcon = Internal.Leaf, Internal.StoreRect, Int
 local L = rtxlib.layout
 
 local SLOT_SIDE      = { optic = "right", muzzle = "top", barrel = "top", frontsight = "top", sight = "top", finish = "top" }
+local SLOT_ORDER     = { muzzle = 1, barrel = 2, frontsight = 3, optic = 4, sight = 5, finish = 6,
+    tactical = 1, underbarrel = 2, magazine = 3 }
 local MENU_MAX_ROWS  = 10
 
 local function CollectSlotEntries(wep, slots)
@@ -321,7 +323,11 @@ local function BuildSlotGroup(ctx, entry)
     Place(group, "group")
     local function ActiveSlot() return frame.groupTab[entry.key] or active end
     group.slotName, group.slot, group.anchorSlot = active, slots[active], active
-    group.side = group.slot.MenuSide or SLOT_SIDE[entry.key] or "bottom"
+    -- placement reads the first tab only, so switching tabs or fitting parts never moves a group
+    local first = slots[entry.tabs[1]]
+    group.side = first.MenuPos and "fixed" or first.MenuSide or SLOT_SIDE[entry.key] or "bottom"
+    group.order = (first.MenuOrder or SLOT_ORDER[entry.key] or 50) + (first.RequiresSlot and 100 or 0)
+    group.menuPos = first.MenuPos
     group.Paint = function(self, w, h)
         local slotName = ActiveSlot()
         local slot = slots[slotName]

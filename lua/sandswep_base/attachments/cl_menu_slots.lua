@@ -3,6 +3,8 @@ local COL_TEXT, COL_DIM, COL_ROW, COL_ROW_HI = Internal.COL_TEXT, Internal.COL_D
 local COL_ROW_OFF, COL_OFF, COL_RED = Internal.COL_ROW_OFF, Internal.COL_OFF, Internal.COL_RED
 local SpacedWidth, DrawSpaced, Truncate = Internal.SpacedWidth, Internal.DrawSpaced, Internal.Truncate
 local BuildPreview = Internal.BuildPreview
+local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
+local L = rtxlib.layout
 
 local SLOT_SIDE      = { optic = "right", muzzle = "top", barrel = "top", frontsight = "top", sight = "top", finish = "top" }
 local MENU_MAX_ROWS  = 10
@@ -75,18 +77,54 @@ local function CountSlotOptions(slots, entry)
     return maxRows, maxSkins
 end
 
-local function AddGroupTabs(ctx, entry, group, tabPanels, ActiveSlot, headH)
-    local frame, wep, scale, slots = ctx.frame, ctx.wep, ctx.scale, ctx.slots
+local function LayoutGroup(ctx, entry, grouped, visRows, extraW)
+    local rowW, rowH, gap, indent = ctx.rowW, ctx.rowH, ctx.gap, ctx.indent
+
+    L.Begin(ScrW(), ScrH())
+    L.Open({ id = "group", direction = "column" })
+        Leaf({ id = "head", w = L.Grow(), h = math.Round(34 * ctx.scale) })
+
+        if grouped then
+            L.Open({ w = indent + rowW, padding = { indent, 0, 0, gap }, gap = gap })
+                for _, slotName in ipairs(entry.tabs) do
+                    Leaf({ id = "tab:" .. slotName, w = L.Grow(), h = rowH })
+                end
+            L.Close()
+        end
+
+        Leaf({ id = "list", w = indent + rowW + extraW, h = visRows * (rowH + gap) })
+    L.Close()
+    L.End()
+end
+
+local function LayoutRows(ctx, options)
     local rowW, rowH, gap = ctx.rowW, ctx.rowH, ctx.gap
 
-    local tabW = math.floor((rowW - gap * (#entry.tabs - 1)) / #entry.tabs)
-    for tabIndex, slotName in ipairs(entry.tabs) do
+    L.Begin(ScrW(), ScrH())
+    L.Open({ direction = "column" })
+        for row, id in ipairs(options) do
+            local skins = SandSwep.Attachments[id].Skins
+            L.Open({ padding = { ctx.inset, 0, 0, gap }, gap = gap })
+                Leaf({ id = "remove:" .. row, w = rowH, h = rowH })
+                Leaf({ id = "option:" .. row, w = rowW, h = rowH })
+                for skinIdx = 1, skins and #skins > 1 and #skins or 0 do
+                    Leaf({ id = "skin:" .. row .. ":" .. skinIdx, w = rowH, h = rowH })
+                end
+            L.Close()
+        end
+    L.Close()
+    L.End()
+end
+
+local function AddGroupTabs(ctx, entry, group, tabPanels, ActiveSlot)
+    local frame, wep, scale, slots = ctx.frame, ctx.wep, ctx.scale, ctx.slots
+
+    for _, slotName in ipairs(entry.tabs) do
         local slot = slots[slotName]
         local tab = vgui.Create("DButton", group)
         tab:SetText("")
         tab:SetTooltip(slot.Name or slotName)
-        tab:SetPos(math.Round(34 * scale) + (tabIndex - 1) * (tabW + gap), headH)
-        tab:SetSize(tabW, rowH)
+        Place(tab, "tab:" .. slotName)
         tab.Paint = function(self, w, h)
             local on = ActiveSlot() == slotName
             surface.SetDrawColor(on and COL_RED or (self:IsHovered() and COL_ROW_HI or COL_ROW))
@@ -116,9 +154,8 @@ local function AddGroupTabs(ctx, entry, group, tabPanels, ActiveSlot, headH)
     end
 end
 
-local function AddSkinButtons(ctx, canvas, slotName, id, def, y)
+local function AddSkinButtons(ctx, canvas, slotName, id, def, row)
     local wep, scale = ctx.wep, ctx.scale
-    local rowW, rowH, gap = ctx.rowW, ctx.rowH, ctx.gap
 
     for skinIdx, skin in ipairs(def.Skins or {}) do
         if #def.Skins < 2 then break end
@@ -126,8 +163,7 @@ local function AddSkinButtons(ctx, canvas, slotName, id, def, y)
         local skinBtn = vgui.Create("DButton", canvas)
         skinBtn:SetText("")
         skinBtn:SetTooltip(skin.Name)
-        skinBtn:SetPos(math.Round(34 * scale) + rowW + gap + (skinIdx - 1) * (rowH + gap), y)
-        skinBtn:SetSize(rowH, rowH)
+        Place(skinBtn, "skin:" .. row .. ":" .. skinIdx)
         skinBtn.Paint = function(self, w, h)
             if not IsValid(wep) or not wep.GetSlotSkin then return end
             if wep:GetSlotAttachment(slotName) ~= id then return end
@@ -153,14 +189,12 @@ local function AddSkinButtons(ctx, canvas, slotName, id, def, y)
     end
 end
 
-local function AddOptionRow(ctx, canvas, slotName, id, def, y)
+local function AddOptionRow(ctx, canvas, slotName, id, def, row)
     local frame, wep, scale = ctx.frame, ctx.wep, ctx.scale
-    local rowW, rowH = ctx.rowW, ctx.rowH
 
     local btn = vgui.Create("DButton", canvas)
     btn:SetText("")
-    btn:SetPos(math.Round(34 * scale), y)
-    btn:SetSize(rowW, rowH)
+    Place(btn, "option:" .. row)
     local function Blocked()
         if not IsValid(wep) or not wep.GetAttachBlock then return nil end
         if wep:GetSlotAttachment(slotName) == id then return nil end
@@ -202,8 +236,7 @@ local function AddOptionRow(ctx, canvas, slotName, id, def, y)
 
     local removeBtn = vgui.Create("DButton", canvas)
     removeBtn:SetText("")
-    removeBtn:SetPos(math.Round(6 * scale), y)
-    removeBtn:SetSize(rowH, rowH)
+    Place(removeBtn, "remove:" .. row)
     removeBtn.Paint = function(self, w, h)
         if not IsValid(wep) or wep:GetSlotAttachment(slotName) ~= id then return end
 
@@ -221,17 +254,17 @@ local function AddOptionRow(ctx, canvas, slotName, id, def, y)
         SandSwep.UISound("ui_remove")
     end
 
-    AddSkinButtons(ctx, canvas, slotName, id, def, y)
+    AddSkinButtons(ctx, canvas, slotName, id, def, row)
 end
 
-local function AddSlotList(ctx, group, slotName, top, visRows, active, tabPanels)
+local function AddSlotList(ctx, group, slotName, list, visRows, active, tabPanels)
     local frame, wep, scale, slots = ctx.frame, ctx.wep, ctx.scale, ctx.slots
     local rowH, gap = ctx.rowH, ctx.gap
 
     local slot = slots[slotName]
     local scroller = vgui.Create("DScrollPanel", group)
-    scroller:SetPos(0, top)
-    scroller:SetSize(group:GetWide(), visRows * (rowH + gap))
+    scroller:SetPos(list.x, list.y)
+    scroller:SetSize(list.w, list.h)
 
     local vbar = scroller:GetVBar()
     vbar:SetWide(math.Round(4 * scale))
@@ -247,21 +280,20 @@ local function AddSlotList(ctx, group, slotName, top, visRows, active, tabPanels
     scroller.Think = function(self) frame.scroll[slotName] = self:GetVBar():GetScroll() end
 
     local canvas = scroller:GetCanvas()
-    local list = { scroller }
-    tabPanels[slotName] = list
+    local panels = { scroller }
+    tabPanels[slotName] = panels
 
     local options = {}
     for _, id in ipairs(slot.Attachments or {}) do
         if SandSwep.Attachments[id] then options[#options + 1] = id end
     end
+    LayoutRows(ctx, options)
 
     local fittedRow
-    for i, id in ipairs(options) do
-        local def = SandSwep.Attachments[id]
-        local y = (i - 1) * (rowH + gap)
-        if wep:GetSlotAttachment(slotName) == id then fittedRow = i end
+    for row, id in ipairs(options) do
+        if wep:GetSlotAttachment(slotName) == id then fittedRow = row end
 
-        AddOptionRow(ctx, canvas, slotName, id, def, y)
+        AddOptionRow(ctx, canvas, slotName, id, SandSwep.Attachments[id], row)
     end
 
     scroller:InvalidateLayout(true)
@@ -271,12 +303,12 @@ local function AddSlotList(ctx, group, slotName, top, visRows, active, tabPanels
     end
     vbar:SetScroll(saved or 0)
 
-    for _, pnl in ipairs(list) do pnl:SetVisible(slotName == active) end
+    for _, pnl in ipairs(panels) do pnl:SetVisible(slotName == active) end
 end
 
 local function BuildSlotGroup(ctx, entry)
     local frame, wep, scale, slots = ctx.frame, ctx.wep, ctx.scale, ctx.slots
-    local rowW, rowH, gap = ctx.rowW, ctx.rowH, ctx.gap
+    local rowH, gap = ctx.rowH, ctx.gap
 
     local grouped = #entry.tabs > 1 or slots[entry.tabs[1]].Group ~= nil
     local active = ChooseActiveTab(frame, wep, slots, entry)
@@ -284,14 +316,13 @@ local function BuildSlotGroup(ctx, entry)
 
     local maxRows, maxSkins = CountSlotOptions(slots, entry)
 
-    local headH = math.Round(34 * scale)
-    local tabH = grouped and (rowH + gap) or 0
     local skinW = maxSkins > 1 and maxSkins * (rowH + gap) + gap or 0
     local visRows = math.min(maxRows, MENU_MAX_ROWS)
     local barW = maxRows > visRows and math.Round(4 * scale) + gap or 0
 
     local group = vgui.Create("DPanel", frame)
-    group:SetSize(rowW + math.Round(34 * scale) + skinW + barW, headH + tabH + visRows * (rowH + gap))
+    LayoutGroup(ctx, entry, grouped, visRows, skinW + barW)
+    Place(group, "group")
     local function ActiveSlot() return frame.groupTab[entry.key] or active end
     group.slotName, group.slot, group.anchorSlot = active, slots[active], active
     group.side = group.slot.MenuSide or SLOT_SIDE[entry.key] or "bottom"
@@ -313,12 +344,12 @@ local function BuildSlotGroup(ctx, entry)
     end
 
     local tabPanels = {}
-    if grouped then AddGroupTabs(ctx, entry, group, tabPanels, ActiveSlot, headH) end
+    if grouped then AddGroupTabs(ctx, entry, group, tabPanels, ActiveSlot) end
 
-    local top = headH + tabH
+    local list = StoreRect({}, "list")
     frame.scroll = frame.scroll or {}
     for _, slotName in ipairs(entry.tabs) do
-        AddSlotList(ctx, group, slotName, top, visRows, active, tabPanels)
+        AddSlotList(ctx, group, slotName, list, visRows, active, tabPanels)
     end
 
     frame.groups[entry.key] = group
@@ -340,7 +371,11 @@ local function RebuildSlots(st)
     local entries = CollectSlotEntries(wep, slots)
     frame.groupTab = frame.groupTab or {}
 
-    local ctx = { frame = frame, wep = wep, scale = scale, slots = slots, rowW = rowW, rowH = rowH, gap = gap }
+    local inset = math.Round(6 * scale)
+    local ctx = {
+        frame = frame, wep = wep, scale = scale, slots = slots,
+        rowW = rowW, rowH = rowH, gap = gap, inset = inset, indent = inset + rowH + gap,
+    }
     for _, entry in ipairs(entries) do
         BuildSlotGroup(ctx, entry)
     end

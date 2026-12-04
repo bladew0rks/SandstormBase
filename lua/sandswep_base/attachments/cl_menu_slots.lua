@@ -4,7 +4,7 @@ local COL_ROW_OFF, COL_OFF, COL_RED = Internal.COL_ROW_OFF, Internal.COL_OFF, In
 local SpacedWidth, DrawSpaced, Truncate = Internal.SpacedWidth, Internal.DrawSpaced, Internal.Truncate
 local BuildPreview = Internal.BuildPreview
 
-local TOP_SLOTS      = { optic = true, muzzle = true, barrel = true, frontsight = true, sight = true, finish = true }
+local SLOT_SIDE      = { optic = "right", muzzle = "top", barrel = "top", frontsight = "top", sight = "top", finish = "top" }
 local MENU_MAX_ROWS  = 10
 
 local function CollectSlotEntries(wep, slots)
@@ -291,8 +291,7 @@ local function BuildSlotGroup(ctx, entry)
     group:SetSize(rowW + math.Round(34 * scale) + skinW + barW, headH + tabH + visRows * (rowH + gap))
     local function ActiveSlot() return frame.groupTab[entry.key] or active end
     group.slotName, group.slot, group.anchorSlot = active, slots[active], active
-    group.top = group.slot.MenuSide and group.slot.MenuSide == "top"
-        or (group.slot.MenuSide == nil and TOP_SLOTS[entry.key])
+    group.side = group.slot.MenuSide or SLOT_SIDE[entry.key] or "bottom"
     group.Paint = function(self, w, h)
         local slotName = ActiveSlot()
         local slot = slots[slotName]
@@ -344,7 +343,6 @@ local function RebuildSlots(st)
     end
 
     frame.lastKey = wep:GetAttData() .. "|" .. (wep.GetAttSkins and wep:GetAttSkins() or "")
-    frame.layoutDone = false
 end
 
 Internal.RebuildSlots = RebuildSlots

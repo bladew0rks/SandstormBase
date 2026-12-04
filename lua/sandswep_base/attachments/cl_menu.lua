@@ -46,87 +46,100 @@ function SandSwep.CloseAttachMenu()
     menu = nil
 end
 
-local SLOT_POS = {
-    muzzle = { 0.05, 0.10 }, barrel = { 0.05, 0.10 },
-    frontsight = { 0.25, 0.17 },
-    optic = { 0.62, 0.17 },
-    tactical = { 0.07, 0.63 },
-    underbarrel = { 0.19, 0.74 },
-    magazine = { 0.36, 0.74 },
-    ammo = { 0.36, 0.74 },
-    finish = { 0.40, 0.06 },
-}
-local function LayoutGroups(frame, scale)
-    local w, h = frame:GetWide(), frame:GetTall()
-    local rightLimit = w * 0.62
+local BAND_SIDES = { "top", "bottom" }
+local STACK_UNDER = { ammo = "magazine" }
+local GUN_BAND = 0.43
 
-    for name, group in pairs(frame.groups) do
-        local fixedPos = IsValid(group) and (group.slot.MenuPos or SLOT_POS[name])
-        if fixedPos then
-            local gx = math.Clamp(w * fixedPos[1], 0, w - group:GetWide())
-            local gy = math.Clamp(h * fixedPos[2], 0, h - group:GetTall())
-            group:SetPos(gx, gy)
-            group.fixed = true
+local function GroupItems(frame)
+    local keys = table.GetKeys(frame.groups)
+    table.sort(keys)
+
+    local items, byKey = {}, {}
+    for _, key in ipairs(keys) do
+        local group = frame.groups[key]
+        local item = { key = key, id = "group:" .. key, group = group, side = group.slot.MenuPos and "fixed" or group.side }
+        byKey[key] = item
+        items[#items + 1] = item
+    end
+
+    for key, under in pairs(STACK_UNDER) do
+        local item, parent = byKey[key], byKey[under]
+        if item and parent and item.side ~= "fixed" and parent.side ~= "fixed" then
+            parent.stack = item
+            item.side = "stacked"
         end
     end
 
-    local pad = 24 * scale
+    return items
+end
 
-    local ammo, mag = frame.groups.ammo, frame.groups.magazine
-    if IsValid(ammo) and IsValid(mag) and not ammo.slot.MenuPos then
-        local mx, my = mag:GetPos()
-        local gy = my + mag:GetTall() + pad
-        if gy + ammo:GetTall() > h then gy = my - ammo:GetTall() - pad end
+local function ByAnchor(a, b)
+    if a.anchorX ~= b.anchorX then return a.anchorX < b.anchorX end
+    return a.key < b.key
+end
 
-        ammo:SetPos(mx, gy)
+local function ItemWidth(item)
+    local w = item.group:GetWide()
+    return item.stack and math.max(w, item.stack.group:GetWide()) or w
+end
+
+local function ArrangeGroups(st, availW, gap)
+    local anchors, rows = st.frame.anchors, st.rows
+    for _, list in pairs(rows) do
+        for i = #list, 1, -1 do list[i] = nil end
     end
 
-    local function ClearFixed(gx, gy, gw, gt)
-        local moved = true
-        while moved do
-            moved = false
-            for _, other in pairs(frame.groups) do
-                if IsValid(other) and other.fixed then
-                    local ox, oy = other:GetPos()
-                    if gx < ox + other:GetWide() + pad and gx + gw + pad > ox and gy < oy + other:GetTall() and gy + gt > oy then
-                        gx = ox + other:GetWide() + pad
-                        moved = true
-                    end
+    for _, item in ipairs(st.items) do
+        local anchor, list = anchors[item.key], rows[item.side]
+        item.anchorX = anchor and anchor.x or 0
+        if list then list[#list + 1] = item end
+    end
+
+    local right = rows.right
+    for _, side in ipairs(BAND_SIDES) do
+        local list = rows[side]
+        table.sort(list, ByAnchor)
+
+        local used = 0
+        for i = 1, #list do
+            used = used + ItemWidth(list[i]) + (i > 1 and gap or 0)
+            if used > availW and i > 1 then     -- whatever the band cannot hold moves over the summary
+                for j = i, #list do
+                    right[#right + 1] = list[j]
+                    list[j] = nil
                 end
+                break
             end
         end
-        return gx
+    end
+end
+
+local function LayoutItem(item, gap)
+    local group, stack = item.group, item.stack
+    if not stack then
+        Leaf({ id = item.id, w = group:GetWide(), h = group:GetTall() })
+        return
     end
 
-    for _, side in ipairs({ true, false }) do
-        local list = {}
-        for name, group in pairs(frame.groups) do
-            if IsValid(group) and not group.fixed and (group.top and true or false) == side then
-                local anchor = frame.anchors[name]
-                list[#list + 1] = { group = group, anchorX = anchor and anchor.x or w * 0.4 }
-            end
-        end
-        table.sort(list, function(a, b) return a.anchorX < b.anchorX end)
+    L.Open({ direction = "column", gap = gap })
+        Leaf({ id = item.id, w = group:GetWide(), h = group:GetTall() })
+        Leaf({ id = stack.id, w = stack.group:GetWide(), h = stack.group:GetTall() })
+    L.Close()
+end
 
-        local gy = function(gt) return side and math.max(h * 0.03, h * 0.27 - gt) or h * 0.70 end
+local function LayoutBand(list, alignY, gap)
+    L.Open({ w = L.Grow(), h = L.Grow(), alignY = alignY, gap = gap })
+        for _, item in ipairs(list) do LayoutItem(item, gap) end
+    L.Close()
+end
 
-        local x = w * 0.04
-        for _, item in ipairs(list) do
-            local gw, gt = item.group:GetWide(), item.group:GetTall()
-            local gx = ClearFixed(math.max(x, item.anchorX - gw * 0.35), gy(gt), gw, gt)
-            item.gx = gx
-            x = gx + gw + pad
-        end
+local function LayoutFixed(item, w, h)
+    local group, pos = item.group, item.group.slot.MenuPos
+    local gw, gt = group:GetWide(), group:GetTall()
 
-        local over = math.max(x - pad - rightLimit, 0)
-        local minX = w * 0.02
-        for _, item in ipairs(list) do
-            local gw, gt = item.group:GetWide(), item.group:GetTall()
-            local gx = ClearFixed(math.max(item.gx - over, minX), gy(gt), gw, gt)
-            item.group:SetPos(gx, gy(gt))
-            minX = gx + gw + pad
-        end
-    end
+    Leaf({ id = item.id, w = gw, h = gt, floating = {
+        anchor = "root", x = math.Clamp(w * pos[1], 0, w - gw), y = math.Clamp(h * pos[2], 0, h - gt),
+    } })
 end
 
 local function DrawPreviewGun(self, preview, wep, w, h)
@@ -268,20 +281,38 @@ local function StoreSummary(st)
 end
 
 local function SolveLayout(st)
-    local frame, scale = st.frame, st.scale
+    local frame, scale, rows = st.frame, st.scale, st.rows
     local w, h = frame:GetSize()
+    local gap = math.Round(24 * scale)
+    local padL, padR, padY = math.Round(w * 0.03), math.Round(w * 0.035), math.Round(h * 0.03)
+    local rightW = math.Round(w * 0.33)
+
+    ArrangeGroups(st, w - padL - padR - rightW - gap, gap)
 
     L.Begin(w, h)
-    L.Open({ w = w, h = h, padding = { w * 0.02, h * 0.03, w * 0.035, h * 0.03 }, gap = math.Round(24 * scale) })
-        Leaf({ w = L.Grow(), h = L.Grow() })
+    L.Open({ w = w, h = h, padding = { padL, padY, padR, padY }, gap = gap })
+        L.Open({ w = L.Grow(), h = L.Grow(), direction = "column" })
+            LayoutBand(rows.top, "bottom", gap)
+            Leaf({ id = "gun", w = L.Grow(), h = L.Percent(GUN_BAND) })
+            LayoutBand(rows.bottom, "top", gap)
+        L.Close()
 
-        L.Open({ w = math.Round(w * 0.33), h = L.Grow(), direction = "column" })
+        L.Open({ w = rightW, h = L.Grow(), direction = "column", gap = gap })
+            L.Open({ w = L.Grow(), wrap = true, clip = true, gap = gap })    -- clip lets it give way before the summary does
+                for _, item in ipairs(rows.right) do LayoutItem(item, gap) end
+            L.Close()
             LayoutSummary(st)
         L.Close()
+
+        for _, item in ipairs(rows.fixed) do LayoutFixed(item, w, h) end
     L.Close()
     L.End()
 
     StoreSummary(st)
+    for _, item in ipairs(st.items) do
+        local x, y = L.Get(item.id)
+        item.group:SetPos(math.Round(x), math.Round(y))
+    end
 end
 
 local function DrawSummary(st)
@@ -353,7 +384,12 @@ function SandSwep.OpenAttachMenu(wep)
     end
 
     local st = { frame = frame, wep = wep, preview = preview, scale = scale, rects = {} }
-    local function Rebuild() RebuildSlots(st) end
+    st.rows = { top = {}, bottom = {}, right = {}, fixed = {} }
+
+    local function Rebuild()
+        RebuildSlots(st)
+        st.items = GroupItems(frame)
+    end
     frame.Rebuild = Rebuild
     Rebuild()
 
@@ -379,11 +415,6 @@ function SandSwep.OpenAttachMenu(wep)
         if attKey ~= self.lastKey then Rebuild() end
 
         SolveLayout(st)
-
-        if not self.layoutDone and next(self.anchors) then
-            LayoutGroups(frame, scale)
-            self.layoutDone = true
-        end
     end
 
     frame.Paint = function(self, w, h)

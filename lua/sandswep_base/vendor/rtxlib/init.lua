@@ -1,7 +1,7 @@
 local VERSION = 3
 
-local FILES = { "math", "ease", "quat", "matrix", "bone", "anim", "ik", "net", "mdl" }
-local MODULES = { "math", "ease", "quat", "bone", "anim", "ik", "net", "mdl" }
+local FILES = { "math", "ease", "ds", "quat", "matrix", "bone", "anim", "ik", "net", "mdl", "layout" }
+local MODULES = { "math", "ease", "ds", "quat", "bone", "anim", "ik", "net", "mdl", "layout" }
 
 if SERVER then
     for _, name in ipairs(FILES) do AddCSLuaFile(name .. ".lua") end

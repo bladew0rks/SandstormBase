@@ -90,6 +90,7 @@ local function ArrangeGroups(st, availW, gap)
     for _, item in ipairs(st.items) do
         local list = rows[item.side]
         if list then list[#list + 1] = item end
+        item.group.above = false
     end
 
     local right = rows.right
@@ -110,6 +111,11 @@ local function ArrangeGroups(st, availW, gap)
                 table.insert(right, at, item)
             end
         end
+    end
+
+    for _, item in ipairs(rows.top) do
+        item.group.above = true
+        if item.stack then item.stack.group.above = true end
     end
 end
 
@@ -225,7 +231,8 @@ local function DrawAnchorLines(self, scale)
         local anchor = self.anchors[name]
         if anchor and IsValid(group) then
             local gx, gy = group:GetPos()
-            local tx, ty = gx + 10 * scale, gy + 13 * scale
+            -- a group above the gun is met at its foot, so the line never runs under its own options
+            local tx, ty = gx + 10 * scale, gy + (group.above and group:GetTall() + 6 * scale or 13 * scale)
             Line(anchor.x, anchor.y, tx, ty, 1, COL_LINE)
             Ring(anchor.x, anchor.y, 7 * scale, COL_LINE)
             Ring(tx, ty, 7 * scale, COL_LINE)

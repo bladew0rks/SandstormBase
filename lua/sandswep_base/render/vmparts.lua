@@ -310,7 +310,17 @@ end
 
 function SWEP:GetLoadedMagRounds()
     local clip = self:Clip1()
-    if self:IsReloading() or not self:IsChambered() then return clip end
+    if self:IsReloading() then
+        local entry = not self.InsertReload and self:GetCurrentReloadEntry()
+        if istable(entry) and entry.MagOut and entry.MagIn then
+            local swap = entry.ShowMagAt or (entry.MagOut + entry.MagIn) * 0.5
+            if self:GetReloadAnimTime() >= swap then
+                return math.min(self:GetMagSize(), clip + self:Ammo1())
+            end
+        end
+        return clip
+    end
+    if not self:IsChambered() then return clip end
 
     return clip - 1
 end

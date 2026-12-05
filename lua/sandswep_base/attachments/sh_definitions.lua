@@ -644,6 +644,11 @@ SandSwep.RegisterAttachment("sight_carryhandle", {
     Model = "models/weapons/sandswep/attachments/a_carryhandle.mdl",
 })
 
+SandSwep.RegisterAttachment("sight_flipup", {
+    Name = "Flip-Up Sight", Slot = "optic",
+    Model = "models/weapons/sandswep/attachments/a_flipup.mdl",
+})
+
 -- Magazines
 SandSwep.RegisterAttachment("mag_40", {
     Name = "35rd Magazine", Slot = "magazine",

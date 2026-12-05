@@ -17,11 +17,14 @@ function SandSwep.AddSound(name, paths, opts)
     return name
 end
 
-local cloth = {}
-for i = 1, 4 do cloth[i] = "physics/body/body_medium_impact_soft" .. i .. ".wav" end
+local handleIn, handleOut = {}, {}
+for i = 1, 6 do
+    handleIn[i] = string.format("sandstorm/shared/foley/ads_in_%02d.ogg", i)
+    handleOut[i] = string.format("sandstorm/shared/foley/ads_out_%02d.ogg", i)
+end
 
-SandSwep.AddSound("SandSwep.Foley",      cloth, { volume = 0.25, level = 60, pitch = { 100, 115 } })
-SandSwep.AddSound("SandSwep.FoleyLight", cloth, { volume = 0.12, level = 55, pitch = { 105, 120 } })
+SandSwep.AddSound("SandSwep.Foley",      handleIn,  { volume = 0.5, level = 60, pitch = { 98, 102 } })
+SandSwep.AddSound("SandSwep.FoleyLight", handleOut, { volume = 0.35, level = 55, pitch = { 98, 102 } })
 SandSwep.AddSound("SandSwep.ADS.RifleIn", { "sandstorm/shared/foley/ads_in_01.ogg", "sandstorm/shared/foley/ads_in_02.ogg", "sandstorm/shared/foley/ads_in_03.ogg", "sandstorm/shared/foley/ads_in_04.ogg", "sandstorm/shared/foley/ads_in_05.ogg", "sandstorm/shared/foley/ads_in_06.ogg" }, { volume = 0.71, level = 60, pitch = { 98, 102 } })
 SandSwep.AddSound("SandSwep.ADS.RifleOut", { "sandstorm/shared/foley/ads_out_01.ogg", "sandstorm/shared/foley/ads_out_02.ogg", "sandstorm/shared/foley/ads_out_03.ogg", "sandstorm/shared/foley/ads_out_04.ogg", "sandstorm/shared/foley/ads_out_05.ogg", "sandstorm/shared/foley/ads_out_06.ogg" }, { volume = 0.71, level = 60, pitch = { 98, 102 } })
 SandSwep.AddSound("SandSwep.ADS.SidearmIn", { "sandstorm/shared/foley/ads_in_sidearm_01.ogg", "sandstorm/shared/foley/ads_in_sidearm_02.ogg", "sandstorm/shared/foley/ads_in_sidearm_03.ogg", "sandstorm/shared/foley/ads_in_sidearm_04.ogg", "sandstorm/shared/foley/ads_in_sidearm_05.ogg", "sandstorm/shared/foley/ads_in_sidearm_06.ogg" }, { volume = 0.71, level = 60, pitch = { 98, 102 } })

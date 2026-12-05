@@ -323,6 +323,7 @@ local function BuildSlotGroup(ctx, entry)
     local group = vgui.Create("DPanel", frame)
     LayoutGroup(ctx, entry, grouped, visRows, skinW + barW)
     Place(group, "group")
+    group.rowX, group.rowW = ctx.indent, ctx.rowW
     local function ActiveSlot() return frame.groupTab[entry.key] or active end
     group.slotName, group.slot, group.anchorSlot = active, slots[active], active
     -- placement reads the first tab only, so switching tabs or fitting parts never moves a group

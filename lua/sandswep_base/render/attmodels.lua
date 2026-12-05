@@ -317,6 +317,7 @@ end)
 local function ResetForeignViewmodel(vm)
     if vm.SandSwepHandScale then SandSwep.ClearHandScale(vm) end
     if vm.SandSwepGLRound then SandSwep.ClearGLRound(vm) end
+    if vm.SandSwepParked or vm.SandSwepMagRounds then SandSwep.ClearParked(vm) end
 
     if vm.SandSwepBodygroups then
         for i = 0, vm:GetNumBodyGroups() - 1 do vm:SetBodygroup(i, 0) end

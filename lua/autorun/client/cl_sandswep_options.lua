@@ -181,9 +181,12 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Size", "cl_sandswep_hud_scale", 0.5, 2, 2)
         panel:CheckBox("Aim dot", "cl_sandswep_crosshair")
         panel:CheckBox("Hide default crosshair", "cl_sandswep_hide_crosshair")
+        panel:CheckBox("SandSwep spawnmenu tabs", "cl_sandswep_spawnmenu")
+        panel:ControlHelp("Takes effect after spawnmenu_reload")
 
         ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
-            "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair"})
+            "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair",
+            "cl_sandswep_spawnmenu"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_effects", "Effects", "", "", function(panel)

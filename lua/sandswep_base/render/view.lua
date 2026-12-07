@@ -672,6 +672,8 @@ local function VMKickSpring(wep, cfg, aimT)
             fovV = 0,
             climbP = 0,
             climbY = 0,
+            holdP = 0,
+            holdB = 0,
             rec = 0,
             shotDir = 1,
             lastShot = 0,
@@ -728,6 +730,9 @@ local function VMKickSpring(wep, cfg, aimT)
         st.pv[2] = st.pv[2] + db * 8
         st.pp[3] = math.Clamp(st.pp[3] + dp * bump, -0.5, 0.5)
 
+        st.holdP = math.min(st.holdP + dp * (cfg.Hold or 0.35), cfg.HoldMax or 0.8)
+        st.holdB = math.min(st.holdB + db * (cfg.HoldBack or 0.3), cfg.HoldBackMax or 0.5)
+
         local sub = (cfg.Subtle or 0.55) * scale * Lerp(aimT, cfg.SubtleHip or 1.35, 1)
         if sub > 0 then
             local bias = (cfg.SubtleDir or 1.4) * (1.2 - math.min(st.rec, 4.5) / 4.5)
@@ -782,13 +787,16 @@ local function VMKickSpring(wep, cfg, aimT)
 
             local fm = cfg.Freq or 1
             local firstF = st.rec <= 1.5 and (cfg.FirstShotFreq or 1.12) or 1
+            local hold = math.exp(-(cfg.HoldDecay or 2.4) * dt)
+            st.holdP, st.holdB = st.holdP * hold, st.holdB * hold
+
             local ap, av, pp, pv = st.ap, st.av, st.pp, st.pv
-            ap[1], av[1] = StepSpring(ap[1], av[1], 0, 3.0 * fm * firstF, 0.88, dt)
+            ap[1], av[1] = StepSpring(ap[1], av[1], st.holdP, 3.0 * fm * firstF, 0.88, dt)
             ap[2], av[2] = StepSpring(ap[2], av[2], 0, 2.8 * fm, 0.86, dt)
             ap[3], av[3] = StepSpring(ap[3], av[3], 0, 3.4 * fm, 0.86, dt)
 
             pp[1], pv[1] = StepSpring(pp[1], pv[1], 0, 3.6 * fm, 0.90, dt)
-            pp[2], pv[2] = StepSpring(pp[2], pv[2], 0, 3.8 * fm * firstF, 0.90, dt)
+            pp[2], pv[2] = StepSpring(pp[2], pv[2], st.holdB, 3.8 * fm * firstF, 0.90, dt)
             pp[3], pv[3] = StepSpring(pp[3], pv[3], 0, 4.0 * fm, 0.90, dt)
 
             local sap, sav, spp, spv = st.sap, st.sav, st.spp, st.spv
@@ -817,6 +825,7 @@ local function VMKickSpring(wep, cfg, aimT)
     local ap, pp, sap, spp, cx, fcx = st.ap, st.pp, st.sap, st.spp, st.cx, st.fcx
     local active = st.rec > 1e-3 or math.abs(st.fovX) > 1e-4 or math.abs(st.fovV) > 1e-4
         or math.abs(st.climbP) > 1e-4 or math.abs(st.climbY) > 1e-4
+        or st.holdP > 1e-4 or st.holdB > 1e-4
     if not active then
         for k = 1, 3 do
             if math.abs(ap[k]) > 1e-4 or math.abs(st.av[k]) > 1e-4
@@ -841,6 +850,7 @@ local function VMKickSpring(wep, cfg, aimT)
         end
         st.fovX, st.fovV = 0, 0
         st.climbP, st.climbY = 0, 0
+        st.holdP, st.holdB = 0, 0
         wep._kickCam = nil
         wep._kickFov = nil
         return false

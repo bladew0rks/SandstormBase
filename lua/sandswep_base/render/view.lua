@@ -645,16 +645,16 @@ local function StepSpring(x, v, target, freq, damp, dt)
     return x, v
 end
 
-local tarkovPivot = Vector()
-local TARKOV_HIP_PIVOT = Vector(0, -10, -2.4)
-local TARKOV_AIM_PIVOT = Vector(0, -13, -1.0)
-local TARKOV_RAND_DIR = { -1.35, -1.25, -1.125, -1, -0.75, -0.75, 0.75, 0.75, 1, 1.125, 1.25, 1.35 }
+local blendPivot = Vector()
+local HIP_PIVOT = Vector(0, -10, -2.4)
+local AIM_PIVOT = Vector(0, -13, -1.0)
+local RAND_DIR = { -1.35, -1.25, -1.125, -1, -0.75, -0.75, 0.75, 0.75, 1, 1.125, 1.25, 1.35 }
 
-local function VMKickTarkov(wep, cfg, aimT)
+local function VMKickSpring(wep, cfg, aimT)
     local st = wep._vmk
-    if not st or not st.tarkov then
+    if not st or not st.spring then
         st = {
-            tarkov = true,
+            spring = true,
             ap = { 0, 0, 0 },
             av = { 0, 0, 0 },
             pp = { 0, 0, 0 },
@@ -731,7 +731,7 @@ local function VMKickTarkov(wep, cfg, aimT)
         local sub = (cfg.Subtle or 0.55) * scale * Lerp(aimT, cfg.SubtleHip or 1.35, 1)
         if sub > 0 then
             local bias = (cfg.SubtleDir or 1.4) * (1.2 - math.min(st.rec, 4.5) / 4.5)
-            local rdir = TARKOV_RAND_DIR[math.random(#TARKOV_RAND_DIR)]
+            local rdir = RAND_DIR[math.random(#RAND_DIR)]
             st.spp[2] = math.min(st.spp[2] + 0.22 * sub, 0.9)
             st.spv[2] = st.spv[2] + 4.0 * sub
             st.sap[3] = math.Clamp(st.sap[3] + (bias * 0.35 + rdir * 0.5) * sub * latAim, -5, 5)
@@ -841,8 +841,8 @@ local function VMKickTarkov(wep, cfg, aimT)
         end
         st.fovX, st.fovV = 0, 0
         st.climbP, st.climbY = 0, 0
-        wep._tarkovCam = nil
-        wep._tarkovFov = nil
+        wep._kickCam = nil
+        wep._kickFov = nil
         return false
     end
 
@@ -859,8 +859,8 @@ local function VMKickTarkov(wep, cfg, aimT)
     cs[1] = cx[1] + fcx[1]
     cs[2] = cx[2] + fcx[2]
     cs[3] = cx[3] + fcx[3]
-    wep._tarkovCam = cs
-    wep._tarkovFov = st.fovX
+    wep._kickCam = cs
+    wep._kickFov = st.fovX
     return st
 end
 
@@ -868,8 +868,8 @@ local function VMKick(wep, aimT)
     local cfg = wep.VMRecoil
     if not cfg then return false end
 
-    if cfg.Model == "tarkov" then
-        return VMKickTarkov(wep, cfg, aimT)
+    if cfg.Model == "spring" then
+        return VMKickSpring(wep, cfg, aimT)
     end
 
     local set = SandSwep.VMRecoilCurves and SandSwep.VMRecoilCurves[cfg.Curve or "pistol"]
@@ -980,15 +980,15 @@ local function ApplyKick(wep, pos, ang, axes, eyePos, st)
     local cfg = wep.VMRecoil
     local right, fwd, up = axes[1], axes[2], axes[3]
     local pv = cfg.Pivot or vector_origin
-    if cfg.Model == "tarkov" then
-        local hipP = cfg.Pivot or TARKOV_HIP_PIVOT
-        local aimP = cfg.AimPivot or TARKOV_AIM_PIVOT
+    if cfg.Model == "spring" then
+        local hipP = cfg.Pivot or HIP_PIVOT
+        local aimP = cfg.AimPivot or AIM_PIVOT
         local t = st.aimT or 0
-        tarkovPivot:SetUnpacked(
+        blendPivot:SetUnpacked(
             Lerp(t, hipP.x, aimP.x),
             Lerp(t, hipP.y, aimP.y),
             Lerp(t, hipP.z, aimP.z))
-        pv = tarkovPivot
+        pv = blendPivot
     end
     kickPivot:SetUnpacked(
         pos.x + right.x * pv.x + fwd.x * pv.y + up.x * pv.z,
@@ -1486,7 +1486,7 @@ local function ApplyCameraMotion(wep, ang)
     local sprint = wep:GetSprintCamera()
     local camW = wep._camAnimW
     local jump = wep._jumpCam
-    local tcam = wep._tarkovCam
+    local tcam = wep._kickCam
     if not sprint and not camW and not jump and not tcam then return ang end
 
     camMotionAng:SetUnpacked(ang.p, ang.y, ang.r)
@@ -1504,8 +1504,8 @@ local function ApplyCameraMotion(wep, ang)
 end
 
 function SWEP:CalcView(ply, pos, ang, fov)
-    if self._tarkovFov then
-        fov = fov + self._tarkovFov
+    if self._kickFov then
+        fov = fov + self._kickFov
     end
 
     if self:GetBipodWeight() > 0 then
@@ -1586,7 +1586,7 @@ function SWEP:DoDrawCrosshair()
     return true
 end
 
-hook.Add("CreateMove", "SandSwep_TarkovClimb", function(cmd)
+hook.Add("CreateMove", "SandSwep_RecoilClimb", function(cmd)
     local ply = LocalPlayer()
     if not IsValid(ply) then return end
 
@@ -1594,7 +1594,7 @@ hook.Add("CreateMove", "SandSwep_TarkovClimb", function(cmd)
     if not IsValid(wep) or not wep.IsSandSwep then return end
 
     local st = wep._vmk
-    if not st or not st.tarkov then return end
+    if not st or not st.spring then return end
 
     local cp, cy = st.climbP or 0, st.climbY or 0
     if math.abs(cp) < 1e-4 and math.abs(cy) < 1e-4 then

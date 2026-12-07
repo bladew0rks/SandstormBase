@@ -632,9 +632,245 @@ local function SampleCurve(curve, frame, out, scale, rotScale, posScale, bounce)
     end
 end
 
+local function StepSpring(x, v, target, freq, damp, dt)
+    local w = freq * TAU
+    local k = w * w
+    local c = 2 * damp * w
+    local steps = math.max(1, math.ceil(dt * 120))
+    local h = dt / steps
+    for _ = 1, steps do
+        v = v + (-k * (x - target) - c * v) * h
+        x = x + v * h
+    end
+    return x, v
+end
+
+local tarkovPivot = Vector()
+local TARKOV_HIP_PIVOT = Vector(0, -10, -2.4)
+local TARKOV_AIM_PIVOT = Vector(0, -13, -1.0)
+local TARKOV_RAND_DIR = { -1.35, -1.25, -1.125, -1, -0.75, -0.75, 0.75, 0.75, 1, 1.125, 1.25, 1.35 }
+
+local function VMKickTarkov(wep, cfg, aimT)
+    local st = wep._vmk
+    if not st or not st.tarkov then
+        st = {
+            tarkov = true,
+            ap = { 0, 0, 0 },
+            av = { 0, 0, 0 },
+            pp = { 0, 0, 0 },
+            pv = { 0, 0, 0 },
+            sap = { 0, 0, 0 },
+            sav = { 0, 0, 0 },
+            spp = { 0, 0, 0 },
+            spv = { 0, 0, 0 },
+            cx = { 0, 0, 0 },
+            cv = { 0, 0, 0 },
+            fcx = { 0, 0, 0 },
+            fcv = { 0, 0, 0 },
+            camSum = { 0, 0, 0 },
+            fovX = 0,
+            fovV = 0,
+            climbP = 0,
+            climbY = 0,
+            rec = 0,
+            shotDir = 1,
+            lastShot = 0,
+        }
+        wep._vmk = st
+    end
+
+    local clip = wep:Clip1()
+    local lastClip = wep._vmkClip
+    wep._vmkClip = clip
+
+    local now = RealTime()
+    if lastClip and clip == lastClip - 1 then
+        if now - st.lastShot > 0.28 then
+            st.rec = 0
+        end
+        st.lastShot = now
+        st.rec = math.min(st.rec + 1, 12)
+        st.shotDir = math.random() < 0.65 and -st.shotDir or st.shotDir
+
+        local scale = (cfg.Scale or 1)
+            * wep:GetStatMult("Recoil")
+            * (wep.GetRecoilScale and wep:GetRecoilScale() or 1)
+        if wep.GetBipodDeployed and wep:GetBipodDeployed() then
+            scale = scale * (wep.Bipod and wep.Bipod.RecoilMult or 0.15)
+        end
+
+        local lat = scale * wep:GetStatMult("RecoilLateral")
+        local fullAuto = math.Clamp((st.rec - (cfg.AutoStart or 2)) * 0.3333, 0, 1)
+        local pitch = Lerp(fullAuto, cfg.SemiPitch or ((cfg.Pitch or 1.4) * 0.65), cfg.Pitch or 1.4) * scale
+        local yaw = Lerp(fullAuto, cfg.SemiYaw or ((cfg.Yaw or 0.45) * 0.55), cfg.Yaw or 0.45) * lat * st.shotDir * math.Rand(0.45, 1.15)
+        local roll = (cfg.Roll or 1.1) * lat * st.shotDir * math.Rand(0.5, 1.15)
+        local punch = (cfg.Punch or 0.85) * scale
+
+        local rotAim = Lerp(aimT, cfg.RotScale or 1, cfg.AimRotScale or 0.55)
+        local posAim = Lerp(aimT, cfg.PosScale or 1, cfg.AimPosScale or 0.85)
+        local latAim = Lerp(aimT, 1, cfg.AimLatScale or 0.5)
+        local bump = Lerp(aimT, cfg.BumpUpHip or 0.06, cfg.BumpUp or -0.10)
+
+        local dp = pitch * rotAim * math.Rand(0.9, 1.12)
+        local dy = yaw * rotAim * latAim
+        local dr = roll * rotAim * latAim
+        local db = punch * posAim * math.Rand(0.92, 1.08)
+
+        st.ap[1] = math.min(st.ap[1] + dp * 0.45, 8)
+        st.av[1] = st.av[1] + dp * 9
+        st.ap[2] = math.Clamp(st.ap[2] + dy * 0.4, -4, 4)
+        st.av[2] = st.av[2] + dy * 8
+        st.ap[3] = math.Clamp(st.ap[3] + dr * 0.4, -6, 6)
+        st.av[3] = st.av[3] + dr * 9
+
+        st.pp[1] = math.Clamp(st.pp[1] + dy * 0.08, -0.6, 0.6)
+        st.pp[2] = math.min(st.pp[2] + db * 0.55, 2.2)
+        st.pv[2] = st.pv[2] + db * 8
+        st.pp[3] = math.Clamp(st.pp[3] + dp * bump, -0.5, 0.5)
+
+        local sub = (cfg.Subtle or 0.55) * scale * Lerp(aimT, cfg.SubtleHip or 1.35, 1)
+        if sub > 0 then
+            local bias = (cfg.SubtleDir or 1.4) * (1.2 - math.min(st.rec, 4.5) / 4.5)
+            local rdir = TARKOV_RAND_DIR[math.random(#TARKOV_RAND_DIR)]
+            st.spp[2] = math.min(st.spp[2] + 0.22 * sub, 0.9)
+            st.spv[2] = st.spv[2] + 4.0 * sub
+            st.sap[3] = math.Clamp(st.sap[3] + (bias * 0.35 + rdir * 0.5) * sub * latAim, -5, 5)
+            st.sav[3] = st.sav[3] + rdir * 6.5 * sub * latAim
+        end
+
+        local camScale = (cfg.CamScale or 1) * scale * Lerp(aimT, 1, cfg.CamAimScale or 0.6)
+        local camFirst = st.rec == 1 and 0.85 or 1
+        local cp = (cfg.CamPitch or 3.5) * camScale * camFirst * math.Rand(0.88, 1.12)
+        local cr = (cfg.CamRoll or 2.2) * camScale
+        local cy = (cfg.CamYaw or 0.8) * camScale * st.shotDir * math.Rand(0.4, 1.1)
+        local rollBias = (cfg.CamRollBias or 0.45) + math.Rand(-0.55, 0.85)
+        st.cx[1] = math.min(st.cx[1] + cp * 0.05, 3.5)
+        st.cv[1] = st.cv[1] + cp * 7.8
+        st.cx[2] = math.Clamp(st.cx[2] + cr * 0.035 * rollBias, -3.0, 3.0)
+        st.cv[2] = st.cv[2] + cr * 6.5 * rollBias
+        st.cv[3] = st.cv[3] + cy * 4.5
+
+        st.fcx[1] = math.min(st.fcx[1] + cp * 0.032, 1.2)
+        st.fcv[1] = st.fcv[1] + cp * 3.8
+        st.fcx[2] = math.Clamp(st.fcx[2] + cr * 0.04 * st.shotDir, -1.5, 1.5)
+        st.fcv[2] = st.fcv[2] + cr * 5.2 * st.shotDir
+
+        local fovAmt = (cfg.CamFov or 0.65) * camScale * Lerp(aimT, 1, 0.5)
+        st.fovX = math.min(st.fovX + fovAmt * 0.45, 2.5)
+        st.fovV = st.fovV + fovAmt * 18
+
+        local baseRec = (wep.Primary and wep.Primary.Recoil or 1)
+            * Lerp(aimT, 1, wep.AimRecoilMult or 1)
+            * wep:GetStatMult("Recoil")
+            * (wep.GetRecoilScale and wep:GetRecoilScale() or 1)
+        if wep.GetBipodDeployed and wep:GetBipodDeployed() then
+            baseRec = baseRec * (wep.Bipod and wep.Bipod.RecoilMult or 0.1)
+        end
+        local baseLat = baseRec * wep:GetStatMult("RecoilLateral")
+        st.climbP = st.climbP - baseRec * (cfg.ClimbScale or 0.48)
+        st.climbY = st.climbY + math.Rand(-baseLat, baseLat) * 0.22
+    end
+
+    local frame = FrameNumber()
+    if st.frame ~= frame then
+        st.frame = frame
+        local dt = math.min(VisualFrameTime(), 0.05)
+        if dt > 0 then
+            if now - st.lastShot > 0.05 then
+                st.rec = math.max(0, st.rec - dt * (cfg.ResetRate or 4.5))
+            end
+
+            local fm = cfg.Freq or 1
+            local firstF = st.rec <= 1.5 and (cfg.FirstShotFreq or 1.12) or 1
+            local ap, av, pp, pv = st.ap, st.av, st.pp, st.pv
+            ap[1], av[1] = StepSpring(ap[1], av[1], 0, 3.0 * fm * firstF, 0.88, dt)
+            ap[2], av[2] = StepSpring(ap[2], av[2], 0, 2.8 * fm, 0.86, dt)
+            ap[3], av[3] = StepSpring(ap[3], av[3], 0, 3.4 * fm, 0.86, dt)
+
+            pp[1], pv[1] = StepSpring(pp[1], pv[1], 0, 3.6 * fm, 0.90, dt)
+            pp[2], pv[2] = StepSpring(pp[2], pv[2], 0, 3.8 * fm * firstF, 0.90, dt)
+            pp[3], pv[3] = StepSpring(pp[3], pv[3], 0, 4.0 * fm, 0.90, dt)
+
+            local sap, sav, spp, spv = st.sap, st.sav, st.spp, st.spv
+            local sf = 5.5 * (cfg.SubtleSpeed or 1)
+            sap[1], sav[1] = StepSpring(sap[1], sav[1], 0, sf, 0.88, dt)
+            sap[2], sav[2] = StepSpring(sap[2], sav[2], 0, sf, 0.88, dt)
+            sap[3], sav[3] = StepSpring(sap[3], sav[3], 0, sf, 0.86, dt)
+            spp[1], spv[1] = StepSpring(spp[1], spv[1], 0, sf * 1.1, 0.92, dt)
+            spp[2], spv[2] = StepSpring(spp[2], spv[2], 0, sf * 1.1, 0.92, dt)
+            spp[3], spv[3] = StepSpring(spp[3], spv[3], 0, sf * 1.1, 0.92, dt)
+
+            local cx, cv = st.cx, st.cv
+            cx[1], cv[1] = StepSpring(cx[1], cv[1], 0, 3.4 * fm, 0.88, dt)
+            cx[2], cv[2] = StepSpring(cx[2], cv[2], 0, 3.8 * fm, 0.88, dt)
+            cx[3], cv[3] = StepSpring(cx[3], cv[3], 0, 3.4 * fm, 0.90, dt)
+
+            local fcx, fcv = st.fcx, st.fcv
+            fcx[1], fcv[1] = StepSpring(fcx[1], fcv[1], 0, 14.0, 0.80, dt)
+            fcx[2], fcv[2] = StepSpring(fcx[2], fcv[2], 0, 14.5, 0.78, dt)
+            fcx[3], fcv[3] = StepSpring(fcx[3], fcv[3], 0, 13.0, 0.82, dt)
+
+            st.fovX, st.fovV = StepSpring(st.fovX, st.fovV, 0, 9.0, 0.88, dt)
+        end
+    end
+
+    local ap, pp, sap, spp, cx, fcx = st.ap, st.pp, st.sap, st.spp, st.cx, st.fcx
+    local active = st.rec > 1e-3 or math.abs(st.fovX) > 1e-4 or math.abs(st.fovV) > 1e-4
+        or math.abs(st.climbP) > 1e-4 or math.abs(st.climbY) > 1e-4
+    if not active then
+        for k = 1, 3 do
+            if math.abs(ap[k]) > 1e-4 or math.abs(st.av[k]) > 1e-4
+                or math.abs(pp[k]) > 1e-4 or math.abs(st.pv[k]) > 1e-4
+                or math.abs(sap[k]) > 1e-4 or math.abs(spp[k]) > 1e-4
+                or math.abs(cx[k]) > 1e-4 or math.abs(st.cv[k]) > 1e-4
+                or math.abs(fcx[k]) > 1e-4 or math.abs(st.fcv[k]) > 1e-4 then
+                active = true
+                break
+            end
+        end
+    end
+
+    if not active then
+        for k = 1, 3 do
+            ap[k], st.av[k] = 0, 0
+            pp[k], st.pv[k] = 0, 0
+            sap[k], st.sav[k] = 0, 0
+            spp[k], st.spv[k] = 0, 0
+            cx[k], st.cv[k] = 0, 0
+            fcx[k], st.fcv[k] = 0, 0
+        end
+        st.fovX, st.fovV = 0, 0
+        st.climbP, st.climbY = 0, 0
+        wep._tarkovCam = nil
+        wep._tarkovFov = nil
+        return false
+    end
+
+    kickSum[1] = ap[1] + sap[1]
+    kickSum[2] = ap[2] + sap[2]
+    kickSum[3] = ap[3] + sap[3]
+    kickSum[4] = pp[1] + spp[1]
+    kickSum[5] = pp[2] + spp[2]
+    kickSum[6] = pp[3] + spp[3]
+    st.c = kickSum
+    st.aimT = aimT
+
+    local cs = st.camSum
+    cs[1] = cx[1] + fcx[1]
+    cs[2] = cx[2] + fcx[2]
+    cs[3] = cx[3] + fcx[3]
+    wep._tarkovCam = cs
+    wep._tarkovFov = st.fovX
+    return st
+end
+
 local function VMKick(wep, aimT)
     local cfg = wep.VMRecoil
     if not cfg then return false end
+
+    if cfg.Model == "tarkov" then
+        return VMKickTarkov(wep, cfg, aimT)
+    end
 
     local set = SandSwep.VMRecoilCurves and SandSwep.VMRecoilCurves[cfg.Curve or "pistol"]
     if not set then return false end
@@ -744,6 +980,16 @@ local function ApplyKick(wep, pos, ang, axes, eyePos, st)
     local cfg = wep.VMRecoil
     local right, fwd, up = axes[1], axes[2], axes[3]
     local pv = cfg.Pivot or vector_origin
+    if cfg.Model == "tarkov" then
+        local hipP = cfg.Pivot or TARKOV_HIP_PIVOT
+        local aimP = cfg.AimPivot or TARKOV_AIM_PIVOT
+        local t = st.aimT or 0
+        tarkovPivot:SetUnpacked(
+            Lerp(t, hipP.x, aimP.x),
+            Lerp(t, hipP.y, aimP.y),
+            Lerp(t, hipP.z, aimP.z))
+        pv = tarkovPivot
+    end
     kickPivot:SetUnpacked(
         pos.x + right.x * pv.x + fwd.x * pv.y + up.x * pv.z,
         pos.y + right.y * pv.x + fwd.y * pv.y + up.y * pv.z,
@@ -1240,10 +1486,12 @@ local function ApplyCameraMotion(wep, ang)
     local sprint = wep:GetSprintCamera()
     local camW = wep._camAnimW
     local jump = wep._jumpCam
-    if not sprint and not camW and not jump then return ang end
+    local tcam = wep._tarkovCam
+    if not sprint and not camW and not jump and not tcam then return ang end
 
     camMotionAng:SetUnpacked(ang.p, ang.y, ang.r)
     if jump then RotateLocal(camMotionAng, jump[1], jump[2], jump[3]) end
+    if tcam then RotateLocal(camMotionAng, tcam[1], tcam[2], tcam[3]) end
 
     if camW then
         local deg = camW:Length()
@@ -1256,6 +1504,10 @@ local function ApplyCameraMotion(wep, ang)
 end
 
 function SWEP:CalcView(ply, pos, ang, fov)
+    if self._tarkovFov then
+        fov = fov + self._tarkovFov
+    end
+
     if self:GetBipodWeight() > 0 then
         pos = self:GetBipodView(pos, ang, fov)
         self._bipodCam, self._bipodCamFrame = pos, FrameNumber()
@@ -1333,3 +1585,30 @@ function SWEP:DoDrawCrosshair()
     if cvCrosshair:GetBool() and not self:IsReloading() then DrawAimDot(self) end
     return true
 end
+
+hook.Add("CreateMove", "SandSwep_TarkovClimb", function(cmd)
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return end
+
+    local wep = ply:GetActiveWeapon()
+    if not IsValid(wep) or not wep.IsSandSwep then return end
+
+    local st = wep._vmk
+    if not st or not st.tarkov then return end
+
+    local cp, cy = st.climbP or 0, st.climbY or 0
+    if math.abs(cp) < 1e-4 and math.abs(cy) < 1e-4 then
+        st.climbP, st.climbY = 0, 0
+        return
+    end
+
+    local dt = math.min(RealFrameTime(), 0.05)
+    local frac = 1 - math.exp(-32 * dt)
+    local dp, dy = cp * frac, cy * frac
+    st.climbP, st.climbY = cp - dp, cy - dy
+
+    local ang = cmd:GetViewAngles()
+    ang.p = math.Clamp(ang.p + dp, -89, 89)
+    ang.y = ang.y + dy
+    cmd:SetViewAngles(ang)
+end)

@@ -1,7 +1,3 @@
--- Spawnmenu weapon tabs for the SandSwep packs, in the attachment menu's look: every weapons category whose
--- spawnable guns are all SandSweps gets a panel of its own (a search bar, a section per SubCategory, a
--- tile per gun). Click gives the gun, middle click spawns it, right click has the usual options.
-
 local cvEnable = CreateClientConVar("cl_sandswep_spawnmenu", "1", true, false, "SandSwep weapon tabs in the spawnmenu (spawnmenu_reload to apply)", 0, 1)
 
 local ICON_DIR = "sandswep/hud/weapons/icon/"
@@ -19,7 +15,7 @@ local function IconFor(class)
     if mat ~= nil then return mat or nil end
 
     if file.Exists("materials/" .. ICON_DIR .. class .. ".vmt", "GAME") then
-        mat = Material(ICON_DIR .. class)
+        mat = Material(ICON_DIR .. class, "smooth")
     else
         local entry = list.Get("Weapon")[class]
         mat = Material(entry and entry.IconOverride or ("entities/" .. class .. ".png"), "smooth")
@@ -64,10 +60,13 @@ local function AddTile(layout, class, swep)
 
         local mat = IconFor(class)
         if mat then
-            local size = math.min(w - 8, h - 22)
+            local mw, mh = mat:Width(), mat:Height()
+            local maxW, maxH = w - 12, h - 24
+            local scale = math.min(maxW / math.max(mw, 1), maxH / math.max(mh, 1))
+            local dw, dh = mw * scale, mh * scale
             surface.SetMaterial(mat)
             surface.SetDrawColor(255, 255, 255, 255)
-            surface.DrawTexturedRect((w - size) / 2, 2, size, size)
+            surface.DrawTexturedRect((w - dw) * 0.5, 2 + (maxH - dh) * 0.5, dw, dh)
         end
 
         local label = S.Truncate(name, "SandSpawn_Item", 2, w - 14)

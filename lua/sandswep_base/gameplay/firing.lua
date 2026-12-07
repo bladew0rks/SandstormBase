@@ -225,6 +225,15 @@ function SWEP:ApplyRecoil(owner)
     end
 
     local lateral = recoil * self:GetStatMult("RecoilLateral")
+    local vmr = self.VMRecoil
+    if vmr and vmr.Model == "tarkov" then
+        local punch = vmr.ViewPunchScale or 0
+        if punch > 0 then
+            owner:ViewPunch(Angle(-recoil * punch, util.SharedRandom("sandswep_recoil", -lateral, lateral) * 0.25 * punch, 0))
+        end
+        return
+    end
+
     owner:ViewPunch(Angle(-recoil, util.SharedRandom("sandswep_recoil", -lateral, lateral) * 0.5, 0))
 
     if (game.SinglePlayer() and SERVER) or (CLIENT and IsFirstTimePredicted()) then

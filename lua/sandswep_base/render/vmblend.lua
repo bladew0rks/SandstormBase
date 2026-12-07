@@ -51,7 +51,7 @@ function SWEP:GetSeqBlendIn(vm, seq, prevSeq)
     local prev = SequenceName(vm, prevSeq)
     if blends.Out[prev] then return blends.Out[prev] end
     if string.EndsWith(prev, "_start") then return self.ReloadStageBlend end
-    if string.find(prev, "sprint", 1, true) and not string.EndsWith(prev, "_in") then
+    if string.find(prev, "sprint", 1, true) and not string.EndsWith(prev, "_in") and not string.EndsWith(prev, "_out") then
         return self.SprintExitBlend or 0.2
     end
     if (string.find(prev, "fidget", 1, true) or string.find(prev, "inspect", 1, true)) then

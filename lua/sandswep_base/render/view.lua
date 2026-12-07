@@ -1591,9 +1591,12 @@ end
 
 function SWEP:DoDrawCrosshair()
     if self:IsSafe() or self:GetAimProgress() > 0.1 then return true end
-    if not self:DeadzoneActive() then return cvHideCrosshair:GetBool() end
-    if cvCrosshair:GetBool() and not self:IsReloading() then DrawAimDot(self) end
-    return true
+    if cvCrosshair:GetBool() and not self:IsReloading() then
+        DrawAimDot(self)
+        return true
+    end
+
+    return self:DeadzoneActive() or cvHideCrosshair:GetBool()
 end
 
 hook.Add("CreateMove", "SandSwep_RecoilClimb", function(cmd)

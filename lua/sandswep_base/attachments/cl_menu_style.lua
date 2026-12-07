@@ -53,7 +53,7 @@ local function Truncate(text, font, spacing, maxW)
 end
 
 local function Ring(x, y, radius, col)
-    local half = radius * 32 / 29      -- the ring stops short of the texture edge
+    local half = radius * 32 / 29
     UI.Icon(UI.MAT_RING, x - half, y - half, half * 2, half * 2, col)
 end
 

@@ -92,7 +92,6 @@ function UI.Icon(mat, x, y, w, h, col, alpha)
     surface.DrawTexturedRect(x, y, w, h)
 end
 
--- each strip is its line plus a clear texel either side, so the filtered edge is what smooths it at any angle
 function UI.Line(x1, y1, x2, y2, width, col, alpha)
     local dx, dy = x2 - x1, y2 - y1
     local len = math.sqrt(dx * dx + dy * dy)

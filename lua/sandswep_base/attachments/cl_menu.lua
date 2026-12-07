@@ -100,7 +100,7 @@ local function ArrangeGroups(st, availW, gap)
         for _, item in ipairs(list) do used = used + ItemWidth(item) + gap end
 
         local at = #right + 1
-        for i = #list, 2, -1 do     -- whatever the band cannot hold moves over the summary, last in line first
+        for i = #list, 2, -1 do
             if used <= availW then break end
 
             local item = list[i]
@@ -133,7 +133,7 @@ local function LayoutBand(list, alignY, gap)
         end
 
         Leaf({ w = L.Grow() })
-        for i = #list, 1, -1 do     -- backwards, so a late arrival lands on the inside and moves nothing
+        for i = #list, 1, -1 do
             if list[i].far then LayoutItem(list[i], gap) end
         end
     L.Close()
@@ -235,7 +235,6 @@ local function DrawAnchorLines(self, scale)
             local radius, foot = 7 * scale, gy + group:GetTall() + 9 * scale
             local tx, ty = gx + 10 * scale, gy + 13 * scale
 
-            -- from below the line stops under the middle of the options, so it never runs under them
             if anchor.y > foot then
                 tx, ty = gx + group.rowX + group.rowW * 0.5, foot
             end

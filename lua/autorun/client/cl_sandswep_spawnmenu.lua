@@ -229,7 +229,6 @@ end
 hook.Add("PopulateWeapons", "SandSwep_SpawnTabs", function(content, tree)
     if not cvEnable:GetBool() then return end
 
-    -- after the sandbox has made its own category nodes
     timer.Simple(0, function()
         if not IsValid(tree) or not SandSwep.AttInternal then return end
 

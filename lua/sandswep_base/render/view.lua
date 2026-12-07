@@ -791,7 +791,7 @@ local function VMKickSpring(wep, cfg, aimT)
             st.holdP, st.holdB = st.holdP * hold, st.holdB * hold
 
             local ap, av, pp, pv = st.ap, st.av, st.pp, st.pv
-            ap[1], av[1] = StepSpring(ap[1], av[1], st.holdP, 3.0 * fm * firstF, 0.88, dt)
+            ap[1], av[1] = StepSpring(ap[1], av[1], st.holdP * (1 - aimT), 3.0 * fm * firstF, 0.88, dt)
             ap[2], av[2] = StepSpring(ap[2], av[2], 0, 2.8 * fm, 0.86, dt)
             ap[3], av[3] = StepSpring(ap[3], av[3], 0, 3.4 * fm, 0.86, dt)
 
@@ -866,7 +866,7 @@ local function VMKickSpring(wep, cfg, aimT)
     st.aimT = aimT
 
     local cs = st.camSum
-    cs[1] = cx[1] + fcx[1]
+    cs[1] = cx[1] + fcx[1] + st.holdP * aimT * (cfg.HoldAimCam or 1)
     cs[2] = cx[2] + fcx[2]
     cs[3] = cx[3] + fcx[3]
     wep._kickCam = cs

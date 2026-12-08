@@ -35,15 +35,21 @@ for _, bone in ipairs(SANDTPIK.RightHandBones) do table.insert(SANDTPIK.HandBone
 
 SANDTPIK.ArmBones = {
     Left = {
+        Clavicle = "ValveBiped.Bip01_L_Clavicle",
         UpperArm = "ValveBiped.Bip01_L_UpperArm",
+        Shoulder = "ValveBiped.Bip01_L_Shoulder",
         Forearm = "ValveBiped.Bip01_L_Forearm",
         Ulna = "ValveBiped.Bip01_L_Ulna",
+        Wrist = "ValveBiped.Bip01_L_Wrist",
         Hand = "ValveBiped.Bip01_L_Hand",
     },
     Right = {
+        Clavicle = "ValveBiped.Bip01_R_Clavicle",
         UpperArm = "ValveBiped.Bip01_R_UpperArm",
+        Shoulder = "ValveBiped.Bip01_R_Shoulder",
         Forearm = "ValveBiped.Bip01_R_Forearm",
         Ulna = "ValveBiped.Bip01_R_Ulna",
+        Wrist = "ValveBiped.Bip01_R_Wrist",
         Hand = "ValveBiped.Bip01_R_Hand",
     },
 }
@@ -739,7 +745,7 @@ local LEFT_ELBOW = Vector(0.317, 0.423, -0.849)
 local HAND_DROP_START = -2
 local HAND_DROP_END = 6
 local TWIST_WEIGHT = 0.5
-local TWIST_LIMIT = 180
+local TWIST_LIMIT = 90
 local TWIST_RESET_FRAMES = 5
 local cvUlnaWeight = CreateClientConVar("cl_sandswep_tpik_ulna_twist", "0.5", true, false, "Share of the hand roll carried by the forearm twist bone", 0, 1)
 local ulnaWeight = cvUlnaWeight:GetFloat()
@@ -804,35 +810,27 @@ local function setRotation(mat, x, y, z, w)
     MATH.QuatToMatrix(mat, x, y, z, w, tx, ty, tz)
 end
 
-local function twistToward(side, x, y, z, w, axisDir, targetUp)
-    local ax, ay, az = Unit(axisDir.x, axisDir.y, axisDir.z)
-    local cx, cy, cz = QuatRotate(x, y, z, w, 0, 0, 1)
-    local tx, ty, tz = targetUp.x, targetUp.y, targetUp.z
-
-    local dot = cx * ax + cy * ay + cz * az
-    cx, cy, cz = cx - ax * dot, cy - ay * dot, cz - az * dot
-    dot = tx * ax + ty * ay + tz * az
-    tx, ty, tz = tx - ax * dot, ty - ay * dot, tz - az * dot
-    if cx * cx + cy * cy + cz * cz < 1e-8 or tx * tx + ty * ty + tz * tz < 1e-8 then return x, y, z, w end
-
-    cx, cy, cz = Unit(cx, cy, cz)
-    tx, ty, tz = Unit(tx, ty, tz)
-
-    local cross = ax * (cy * tz - cz * ty) + ay * (cz * tx - cx * tz) + az * (cx * ty - cy * tx)
-    local twist = math.deg(math.atan2(cross, cx * tx + cy * ty + cz * tz))
-    local frame = FrameNumber()
-    local last = side.poleTwist
-
-    if last and frame - (side.poleTwistFrame or 0) <= TWIST_RESET_FRAMES then
-        twist = twist + 360 * math.Round((last - twist) / 360)
+local function localXTwistDeg(px, py, pz, pw, cx, cy, cz, cw, neutralDeg, limit, side)
+    local rx, _, _, rw = QuatMul(-px, -py, -pz, pw, cx, cy, cz, cw)
+    local tw = math.deg(2 * math.atan2(rx, rw)) - neutralDeg
+    tw = (tw + 180) % 360 - 180
+    if side then
+        local frame = FrameNumber()
+        local last = side.poleTwist
+        if last and frame - (side.poleTwistFrame or 0) <= TWIST_RESET_FRAMES then
+            tw = tw + 360 * math.Round((last - tw) / 360)
+        end
+        tw = mathClamp(tw, -limit, limit)
+        side.poleTwist, side.poleTwistFrame = tw, frame
+        side.ulnaTwist = tw
+        return tw
     end
+    return mathClamp(tw, -limit, limit)
+end
 
-    twist = mathClamp(twist, -TWIST_LIMIT, TWIST_LIMIT)
-    side.poleTwist, side.poleTwistFrame = twist, frame
-    side.ulnaTwist = twist
-
-    local qx, qy, qz, qw = QuatAxisAngle(ax, ay, az, math.rad(twist * ulnaWeight))
-    return QuatMul(qx, qy, qz, qw, x, y, z, w)
+local function applyLocalXTwist(px, py, pz, pw, deg)
+    local half = math.rad(deg) * 0.5
+    return QuatMul(px, py, pz, pw, math.sin(half), 0, 0, math.cos(half))
 end
 
 local dump
@@ -887,7 +885,7 @@ concommand.Add("sandswep_tpik_dump", function(_, _, args)
     print("[sandswep_tpik] recording the left arm for " .. seconds .. " seconds")
 end)
 
-local armUpper, armFore, armHand, armUlna = Matrix(), Matrix(), Matrix(), Matrix()
+local armUpper, armFore, armHand, armUlna, armHelper = Matrix(), Matrix(), Matrix(), Matrix(), Matrix()
 local armElbow, armHandOut = Vector(), Vector()
 
 local function solveArmPole(ply, side, bones, outward, limbUpper, limbFore, scale, gunAng)
@@ -950,12 +948,36 @@ local function solveArmPole(ply, side, bones, outward, limbUpper, limbFore, scal
     applyBoneMatrix(ply, upperIdx, upperMat, foreIdx)
     applyBoneMatrix(ply, foreIdx, foreMat, handIdx)
 
+    local clavIdx = bones.Clavicle and getBone(ply, bones.Clavicle)
+    local shIdx = bones.Shoulder and getBone(ply, bones.Shoulder)
+    if clavIdx and shIdx then
+        local clavMat = copyBone(ply, clavIdx, armHelper)
+        local shMat = copyBone(ply, shIdx, armUlna)
+        if clavMat and shMat then
+            local clx, cly, clz, clw = QuatFromMatrix(clavMat)
+            local stw = localXTwistDeg(clx, cly, clz, clw, x, y, z, w, outward * 90, 90)
+            setRotation(shMat, applyLocalXTwist(x, y, z, w, -stw))
+            entitySetBoneMatrix(ply, shIdx, shMat)
+        end
+    end
+
     local ulnaIdx = bones.Ulna and getBone(ply, bones.Ulna)
-    local ulnaMat = ulnaIdx and copyBone(ply, ulnaIdx, armUlna)
-    if ulnaMat then
-        local x, y, z, w = QuatFromMatrix(ulnaMat)
-        setRotation(ulnaMat, twistToward(side, x, y, z, w, foreDir, handMat:GetUp()))
-        applyBoneMatrix(ply, ulnaIdx, ulnaMat, handIdx)
+    local wristIdx = bones.Wrist and getBone(ply, bones.Wrist)
+    if ulnaIdx or wristIdx then
+        local hqx, hqy, hqz, hqw = QuatFromMatrix(handMat)
+        local twist = localXTwistDeg(ox, oy, oz, ow, hqx, hqy, hqz, hqw, -outward * 90, TWIST_LIMIT, side)
+
+        local ulnaMat = ulnaIdx and copyBone(ply, ulnaIdx, armUlna)
+        if ulnaMat then
+            setRotation(ulnaMat, applyLocalXTwist(ox, oy, oz, ow, twist * ulnaWeight))
+            entitySetBoneMatrix(ply, ulnaIdx, ulnaMat)
+        end
+
+        local wristMat = wristIdx and copyBone(ply, wristIdx, armHelper)
+        if wristMat then
+            setRotation(wristMat, applyLocalXTwist(ox, oy, oz, ow, twist))
+            entitySetBoneMatrix(ply, wristIdx, wristMat)
+        end
     end
 
     local gapX, gapY, gapZ = handPos.x - targetPos.x, handPos.y - targetPos.y, handPos.z - targetPos.z

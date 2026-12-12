@@ -235,6 +235,12 @@ local function TilePaint(st, self, w, h, def, skin, label, state, empty)
     end
 end
 
+local function ClearSlot(st, slotName)
+    if not st.wep:GetSlotAttachment(slotName) then return end
+    RunConsoleCommand("sandswep_attach", slotName, "none")
+    SandSwep.UISound("ui_remove")
+end
+
 local function SelectSlot(st, slotName)
     if not st.selected then st.slotOffset = st.strip.offset end
     st.selected = st.selected ~= slotName and slotName or nil
@@ -253,6 +259,7 @@ local function AddSlotTile(st, slotName)
         TilePaint(st, self, w, h, def, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), id and "on", not id)
     end
     tile.DoClick = function() SelectSlot(st, slotName) end
+    tile.DoRightClick = function() ClearSlot(st, slotName) end
     st.strip:AddItem(tile)
 end
 
@@ -408,6 +415,7 @@ local function AddHotspot(st, slotName)
         end
     end
     spot.DoClick = function() SelectSlot(st, slotName) end
+    spot.DoRightClick = function() ClearSlot(st, slotName) end
     st.spots[slotName] = spot
 end
 

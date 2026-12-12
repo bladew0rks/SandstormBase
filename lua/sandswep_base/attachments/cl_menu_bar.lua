@@ -198,7 +198,10 @@ end
 
 local function RemountThumbs(st)
     for _, thumb in pairs(thumbs) do
-        if thumb and IsValid(thumb.ent) then MountThumb(st, thumb) end
+        if thumb and IsValid(thumb.ent) then
+            MountThumb(st, thumb)
+            thumb.stale = FrameNumber()
+        end
     end
 end
 
@@ -265,7 +268,14 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     local ent = thumb.ent
     local camFwd = (st.preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
     local ang = camFwd:Angle()
-    thumb.center = RootMatrix(ent) * thumb.geo.local_center
+    if thumb.stale and FrameNumber() - thumb.stale >= THUMB_WARMUP then
+        if IsValid(st.preview.gun) then st.preview.gun:SetupBones() end
+        ent:SetupBones()
+        thumb.center = RootMatrix(ent) * thumb.geo.local_center
+        thumb.stale = nil
+    end
+    if sx < 0 or sy < 0 or sx + w > ScrW() or sy + h > ScrH() then return true end
+    if clip and (sx + w <= clip.x or sx >= clip.x + clip.w) then return true end
     local tanH, tanV = ViewTans(w, math.max(h, 1))
     local dist = math.max(thumb.sw * 0.5 / (tanH * THUMB_FILL), thumb.sh * 0.5 / (tanV * THUMB_FILL)) + thumb.depth * 0.5
     local fwd, right, up = ang:Forward(), ang:Right(), ang:Up()

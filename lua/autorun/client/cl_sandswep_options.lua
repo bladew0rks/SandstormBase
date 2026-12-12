@@ -181,12 +181,13 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Size", "cl_sandswep_hud_scale", 0.5, 2, 2)
         panel:CheckBox("Aim dot", "cl_sandswep_crosshair")
         panel:CheckBox("Hide default crosshair", "cl_sandswep_hide_crosshair")
+        Combo(panel, "Customization menu", "cl_sandswep_customize_menu", { {"Automatic", "0"}, {"Classic", "1"}, {"Strip", "2"} })
         panel:CheckBox("SandSwep spawnmenu tabs", "cl_sandswep_spawnmenu")
         panel:ControlHelp("Takes effect after spawnmenu_reload")
 
         ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
             "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair",
-            "cl_sandswep_spawnmenu"})
+            "cl_sandswep_customize_menu", "cl_sandswep_spawnmenu"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_effects", "Effects", "", "", function(panel)
@@ -292,7 +293,6 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:Button("Scope image preview", "sandswep_pipdebug")
         panel:Button("Test casing", "sandswep_testshell")
         panel:CheckBox("Freeze viewmodel", "cl_sandswep_debug_freezevm")
-        Combo(panel, "Customization menu", "cl_sandswep_debug_menu", { {"Weapon's own", "0"}, {"Classic", "1"}, {"Bar", "2"} })
         SequenceStepper(panel)
         if HasNVG() then
             Combo(panel, "NV scope debug stage", "cl_sandswep_nvscope_stage", {

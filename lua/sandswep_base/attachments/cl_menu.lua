@@ -7,8 +7,8 @@ local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
 local L = rtxlib.layout
 
 local UPDATE_INTERVAL = 1 / 60
-local DEBUG_MENUS = { [1] = "classic", [2] = "bar" }
-local cvDebugMenu = CreateClientConVar("cl_sandswep_debug_menu", "0", false, false, "Customization menu on every gun: 0 weapon's own, 1 classic, 2 bar", 0, 2)
+local MENU_LAYOUTS = { [1] = "classic", [2] = "bar" }
+local cvMenuLayout = CreateClientConVar("cl_sandswep_customize_menu", "0", true, false, "Customization menu: 0 automatic, 1 classic, 2 strip", 0, 2)
 local GUN_SPAN, GUN_ALIGN = 0.64, 0.56
 local MENU_GUN_LENGTH = 34
 
@@ -429,7 +429,7 @@ function SandSwep.OpenAttachMenu(wep)
         if menuRemove then menuRemove(self) end
     end
 
-    local layout = DEBUG_MENUS[cvDebugMenu:GetInt()] or wep.CustomizeMenu
+    local layout = MENU_LAYOUTS[cvMenuLayout:GetInt()] or wep.CustomizeMenu
     if layout == "bar" then
         Internal.BuildBarMenu(st)
         return

@@ -150,7 +150,7 @@ local function LayoutFixed(item, w, h)
     } })
 end
 
-local function DrawPreviewGun(self, preview, wep, rect, w, h)
+local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
     local gun = preview.gun
     if not IsValid(gun) or not rect then return end
 
@@ -170,11 +170,12 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
     local dist = gunLen / (2 * halfTan * GUN_SPAN * rect.w / w) * (cfg.Dist or 1)
     local visW = 2 * dist * halfTan
     local camRight = camFwd:Cross(up)
-    local gunX, gunY = (rect.x + rect.w * GUN_ALIGN) / w, (rect.y + rect.h * 0.5) / h
+    local gunX, gunY = (rect.x + rect.w * (fit and 0.5 or GUN_ALIGN)) / w, (rect.y + rect.h * 0.5) / h
 
-    local offset = cfg.Offset or vector_origin
-    local target = preview.center + fwd * offset.x + camRight * offset.y + up * offset.z
-        - camRight * (visW * (gunX - 0.5)) - up * (visW * (h / w) * (0.5 - gunY))
+    local offset = not fit and cfg.Offset or vector_origin
+    local focus = preview.center + fwd * offset.x + camRight * offset.y + up * offset.z
+    if fit then focus = focus + preview.fwd * fit.along + up * fit.up end
+    local target = focus - camRight * (visW * (gunX - 0.5)) - up * (visW * (h / w) * (0.5 - gunY))
     local camPos = target - camFwd * dist
     local ang = camFwd:Angle()
 

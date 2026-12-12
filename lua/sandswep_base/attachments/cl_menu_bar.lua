@@ -291,6 +291,36 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     return true
 end
 
+local GUN_WARMUP = 2
+local gunFits = {}
+
+local function GunFit(st)
+    local class = st.wep:GetClass()
+    local fit = gunFits[class]
+    if fit then return fit end
+    if FrameNumber() - st.born < GUN_WARMUP then return end
+
+    local preview = st.preview
+    local gun = preview.gun
+    fit = { along = 0, up = 0 }
+    if IsValid(gun) and ReadbackWorks() then
+        gun:SetupBones()
+        local fwd = preview.fwd or Vector(1, 0, 0)
+        local tanH = ViewTans(MEASURE_W, MEASURE_H)
+        local center, sw, sh, box = FitMask(gun, preview.center, fwd:Cross(Vector(0, 0, 1)):Angle(), math.max(preview.length or 30, 20) / tanH, 1)
+        if center then
+            local delta = center - preview.center
+            fit.along, fit.up = delta:Dot(fwd), delta.z
+            measureLog["(gun) " .. class] = string.format("%s: %.1f x %.1f, shift %.1f %.1f", box, sw, sh, fit.along, fit.up)
+        else
+            measureLog["(gun) " .. class] = "not measured (" .. tostring(sw) .. ")"
+        end
+    end
+    gunFits[class] = fit
+
+    return fit
+end
+
 local function DrawWrapped(text, font, cx, cy, maxW, col, spacing, maxLines)
     local lines, cur = {}, nil
     for word in string.gmatch(text, "%S+") do
@@ -645,6 +675,7 @@ function Internal.BuildBarMenu(st)
 
     st.tileW, st.tileH = math.Round(124 * scale), math.Round(96 * scale)
 
+    st.born = FrameNumber()
     st.strip = Strip(frame, math.Round(4 * scale), st.tileW)
     st.slotOffset = 0
 
@@ -720,7 +751,8 @@ function Internal.BuildBarMenu(st)
 
     frame.Paint = function(self, w, h)
         Internal.DrawMenuBackground(self, w, h)
-        Internal.DrawPreviewGun(self, preview, wep, st.rects.gun, w, h)
+        local fit = GunFit(st)
+        if fit then Internal.DrawPreviewGun(self, preview, wep, st.rects.gun, w, h, fit) end
         DrawBarOverlay(st)
     end
 

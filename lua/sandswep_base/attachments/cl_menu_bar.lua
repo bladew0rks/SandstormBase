@@ -35,6 +35,26 @@ local function MeasureTarget()
     return measureRT
 end
 
+local readback
+
+local function ReadbackWorks()
+    if readback ~= nil then return readback end
+
+    render.PushRenderTarget(MeasureTarget())
+    render.Clear(0, 255, 0, 255, true, true)
+    render.CapturePixels()
+    local r1, g1 = render.ReadPixel(5, 5)
+    render.Clear(255, 0, 255, 255, true, true)
+    render.CapturePixels()
+    local r2, g2 = render.ReadPixel(5, 5)
+    render.PopRenderTarget()
+
+    readback = g1 > 200 and r1 < 60 and r2 > 200 and g2 < 60
+    measureLog["(readback)"] = string.format("%s, green read %d,%d, magenta read %d,%d", readback and "ok" or "broken", r1, g1, r2, g2)
+
+    return readback
+end
+
 local function MaskBounds(ent, center, ang, dist)
     render.PushRenderTarget(MeasureTarget())
     render.Clear(255, 0, 255, 255, true, true)
@@ -80,20 +100,11 @@ local function FitMask(ent, center, ang, dist)
     return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1), string.format("%d,%d-%d,%d", x0, y0, x1, y1)
 end
 
-local function BoundsFit(ent, root, ang)
-    local mins, maxs = ent:GetRenderBounds()
-    local right, up, fwd = ang:Right(), ang:Up(), ang:Forward()
-    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
-    for i = 0, 7 do
-        local p = root * Vector(bit.band(i, 1) > 0 and maxs.x or mins.x, bit.band(i, 2) > 0 and maxs.y or mins.y, bit.band(i, 4) > 0 and maxs.z or mins.z)
-        local r, u, f = p:Dot(right), p:Dot(up), p:Dot(fwd)
-        lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
-        lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
-        lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
-    end
+local function BoundsFit(ent, root)
+    local mins, maxs = ent:GetModelRenderBounds()
+    local size = math.max((maxs - mins):Length(), 0.5)
 
-    local center = right * ((lo[1] + hi[1]) * 0.5) + up * ((lo[2] + hi[2]) * 0.5) + fwd * ((lo[3] + hi[3]) * 0.5)
-    return center, math.max(hi[1] - lo[1], 0.1), math.max(hi[2] - lo[2], 0.1)
+    return root:GetTranslation(), size, size * 0.5
 end
 
 local function Measure(st, ent, root, ang, name)
@@ -102,10 +113,15 @@ local function Measure(st, ent, root, ang, name)
     local center = preview.center or vector_origin
     local length = math.max(preview.length or 30, 20)
 
-    local fit, sw, sh, box = FitMask(ent, center, ang, length * 0.75 / tanH)
+    local fit, sw, sh, box
+    if ReadbackWorks() then
+        fit, sw, sh, box = FitMask(ent, center, ang, length * 0.75 / tanH)
+    else
+        sw = "no readback"
+    end
     if not fit then
         local why = sw
-        fit, sw, sh = BoundsFit(ent, root, ang)
+        fit, sw, sh = BoundsFit(ent, root)
         measureLog[name] = string.format("bounds fallback (%s): %.1f x %.1f", why, sw, sh)
         return fit, sw, sh
     end
@@ -132,33 +148,17 @@ local function RootMatrix(ent)
     return m
 end
 
-local function ThumbFor(st, slotName, id)
-    local key = slotName .. "|" .. id
-    local thumb = thumbs[key]
-    if thumb ~= nil then return thumb or nil end
+local THUMB_WARMUP = 2
 
-    local frame = FrameNumber()
-    if st.thumbFrame == frame then return end
-
-    local def = SandSwep.Attachments[id]
-    if not def or not def.Model then
-        thumbs[key] = false
-        return
-    end
-
-    st.thumbFrame = frame
+local function SpawnThumb(st, slotName, id, def)
     local ent = ClientsideModel(def.Model, RENDERGROUP_OPAQUE)
-    if not IsValid(ent) then
-        thumbs[key] = false
-        return
-    end
+    if not IsValid(ent) then return false end
 
     ent:SetNoDraw(true)
     ent:SetPos(vector_origin)
     ent:SetAngles(angle_zero)
 
-    local preview, wep = st.preview, st.wep
-    local gun = preview.gun
+    local wep, gun = st.wep, st.preview.gun
     if IsValid(gun) then
         if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
         local offset = wep.GetAttachmentOffset and wep:GetAttachmentOffset(slotName, id, def)
@@ -171,29 +171,53 @@ local function ThumbFor(st, slotName, id)
             ent:SetParent(gun)
             ent:AddEffects(EF_BONEMERGE)
         end
-        gun:SetupBones()
     end
+
+    return { ent = ent, born = FrameNumber() }
+end
+
+local function FinishThumb(st, thumb, key)
+    local preview, ent = st.preview, thumb.ent
+    if IsValid(preview.gun) then preview.gun:SetupBones() end
     ent:SetupBones()
 
     local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
     local camAng = camFwd:Angle()
     local root = RootMatrix(ent)
 
-    local geoKey = wep:GetClass() .. "|" .. key
+    local geoKey = st.wep:GetClass() .. "|" .. key
     local geo = geometry[geoKey]
     if not geo then
         local center, sw, sh = Measure(st, ent, root, camAng, geoKey)
-        if not center then
-            ent:Remove()
-            thumbs[key] = false
-            return
-        end
         geo = { local_center = root:GetInverseTR() * center, sw = sw, sh = sh }
         geometry[geoKey] = geo
     end
 
-    thumb = { ent = ent, ang = camAng, view = camFwd * -1, center = root * geo.local_center, sw = geo.sw, sh = geo.sh, depth = 0 }
-    thumbs[key] = thumb
+    thumb.ang, thumb.view, thumb.center = camAng, camFwd * -1, root * geo.local_center
+    thumb.sw, thumb.sh, thumb.depth = geo.sw, geo.sh, 0
+    thumb.ready = true
+end
+
+local function ThumbFor(st, slotName, id)
+    local key = slotName .. "|" .. id
+    local thumb = thumbs[key]
+    if thumb == false then return end
+    if thumb and thumb.ready then return thumb end
+
+    local frame = FrameNumber()
+    if st.thumbFrame == frame then return end
+
+    if not thumb then
+        local def = SandSwep.Attachments[id]
+        st.thumbFrame = frame
+        thumbs[key] = def and def.Model and SpawnThumb(st, slotName, id, def) or false
+        return
+    end
+
+    if frame - thumb.born < THUMB_WARMUP then return end
+
+    st.thumbFrame = frame
+    FinishThumb(st, thumb, key)
 
     return thumb
 end

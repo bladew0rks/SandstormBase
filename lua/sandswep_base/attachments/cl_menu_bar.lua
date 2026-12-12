@@ -7,6 +7,7 @@ local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
 local L = rtxlib.layout
 
 local UPDATE_INTERVAL = 1 / 60
+local COL_HOVER = Color(COL_RED.r, COL_RED.g, COL_RED.b, 80)
 local THUMB_FOV = 28
 local BUTTON_ORDER = { "presets", "shuffle", "reset" }
 
@@ -204,8 +205,12 @@ local function TilePaint(st, self, w, h, def, skin, label, state, empty)
     local labelH = math.Round(24 * scale)
     local hovered = self:IsHovered()
 
-    surface.SetDrawColor(state == "blocked" and COL_ROW_OFF or (hovered and COL_ROW_HI or COL_ROW))
+    surface.SetDrawColor(state == "blocked" and COL_ROW_OFF or COL_ROW)
     surface.DrawRect(0, 0, w, h)
+    if hovered and state ~= "blocked" then
+        surface.SetDrawColor(COL_HOVER)
+        surface.DrawRect(0, 0, w, h)
+    end
 
     local pad = math.Round(6 * scale)
     local areaH = h - labelH
@@ -385,8 +390,12 @@ local function AddHotspot(st, slotName)
         local hovered, on = self:IsHovered(), st.selected == slotName
         if hovered then st.hoverSlot = slotName end
 
-        surface.SetDrawColor((hovered or on) and COL_ROW_HI or COL_ROW)
+        surface.SetDrawColor(on and COL_ROW_HI or COL_ROW)
         surface.DrawRect(0, 0, w, h)
+        if hovered then
+            surface.SetDrawColor(COL_HOVER)
+            surface.DrawRect(0, 0, w, h)
+        end
 
         local inset = math.Round(2 * st.scale)
         if not (id and DrawThumb(self, def, SlotSkin(wep, slotName), inset, inset, w - inset * 2, h - inset * 2)) then

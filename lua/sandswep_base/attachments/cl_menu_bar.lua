@@ -25,12 +25,22 @@ local function ViewTans(w, h)
     return tanV * w / h, tanV
 end
 
-local function MaskBounds(ent, center, ang, dist)
+local MASK_TOLERANCE = 24
+local MASK_FULL = 0.85
+local measureLog = {}
+
+local function MeasureTarget()
     measureRT = measureRT or GetRenderTargetEx("sandswep_thumb_measure", MEASURE_W, MEASURE_H, RT_SIZE_LITERAL,
         MATERIAL_RT_DEPTH_SEPARATE, 0, 0, IMAGE_FORMAT_RGBA8888)
+    return measureRT
+end
 
-    render.PushRenderTarget(measureRT)
+local function MaskBounds(ent, center, ang, dist)
+    render.PushRenderTarget(MeasureTarget())
     render.Clear(255, 0, 255, 255, true, true)
+    render.CapturePixels()
+    local br, bg, bb = render.ReadPixel(0, 0)
+
     cam.Start3D(center - ang:Forward() * dist, ang, THUMB_FOV, 0, 0, MEASURE_W, MEASURE_H, 0.5, 8192)
         render.SuppressEngineLighting(true)
         render.ResetModelLighting(1, 1, 1)
@@ -45,7 +55,7 @@ local function MaskBounds(ent, center, ang, dist)
     for y = 0, MEASURE_H - 1, 2 do
         for x = 0, MEASURE_W - 1, 2 do
             local r, g, bl = render.ReadPixel(x, y)
-            if r ~= 255 or g ~= 0 or bl ~= 255 then
+            if math.abs(r - br) > MASK_TOLERANCE or math.abs(g - bg) > MASK_TOLERANCE or math.abs(bl - bb) > MASK_TOLERANCE then
                 x0, x1 = math.min(x0, x), math.max(x1, x)
                 y0, y1 = math.min(y0, y), math.max(y1, y)
             end
@@ -53,37 +63,64 @@ local function MaskBounds(ent, center, ang, dist)
     end
     render.PopRenderTarget()
 
-    if x1 < 0 then return end
+    if x1 < 0 then return nil, "empty" end
+    if (x1 - x0) > MEASURE_W * MASK_FULL and (y1 - y0) > MEASURE_H * MASK_FULL then return nil, "full" end
     return x0 - 1, y0 - 1, x1 + 2, y1 + 2
 end
 
 local function FitMask(ent, center, ang, dist)
     local x0, y0, x1, y1 = MaskBounds(ent, center, ang, dist)
-    if not x0 then return end
+    if not x0 then return nil, y0 end
 
     local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
     local r0, r1 = (x0 / MEASURE_W * 2 - 1) * dist * tanH, (x1 / MEASURE_W * 2 - 1) * dist * tanH
     local u0, u1 = (1 - y1 / MEASURE_H * 2) * dist * tanV, (1 - y0 / MEASURE_H * 2) * dist * tanV
     local fit = center + ang:Right() * ((r0 + r1) * 0.5) + ang:Up() * ((u0 + u1) * 0.5)
 
-    return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1)
+    return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1), string.format("%d,%d-%d,%d", x0, y0, x1, y1)
 end
 
-local function Measure(st, ent, ang)
+local function BoundsFit(ent, root, ang)
+    local mins, maxs = ent:GetRenderBounds()
+    local right, up, fwd = ang:Right(), ang:Up(), ang:Forward()
+    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+    for i = 0, 7 do
+        local p = root * Vector(bit.band(i, 1) > 0 and maxs.x or mins.x, bit.band(i, 2) > 0 and maxs.y or mins.y, bit.band(i, 4) > 0 and maxs.z or mins.z)
+        local r, u, f = p:Dot(right), p:Dot(up), p:Dot(fwd)
+        lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
+        lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
+        lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
+    end
+
+    local center = right * ((lo[1] + hi[1]) * 0.5) + up * ((lo[2] + hi[2]) * 0.5) + fwd * ((lo[3] + hi[3]) * 0.5)
+    return center, math.max(hi[1] - lo[1], 0.1), math.max(hi[2] - lo[2], 0.1)
+end
+
+local function Measure(st, ent, root, ang, name)
     local preview = st.preview
     local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
     local center = preview.center or vector_origin
     local length = math.max(preview.length or 30, 20)
 
-    local fit, sw, sh = FitMask(ent, center, ang, length * 0.75 / tanH)
-    if not fit then return end
+    local fit, sw, sh, box = FitMask(ent, center, ang, length * 0.75 / tanH)
+    if not fit then
+        local why = sw
+        fit, sw, sh = BoundsFit(ent, root, ang)
+        measureLog[name] = string.format("bounds fallback (%s): %.1f x %.1f", why, sw, sh)
+        return fit, sw, sh
+    end
 
     local dist = math.max(sw * 0.5 / (tanH * MEASURE_FILL), sh * 0.5 / (tanV * MEASURE_FILL))
-    local fit2, sw2, sh2 = FitMask(ent, fit, ang, dist)
+    local fit2, sw2, sh2, box2 = FitMask(ent, fit, ang, dist)
     if fit2 then fit, sw, sh = fit2, sw2, sh2 end
 
+    measureLog[name] = string.format("pass1 %s pass2 %s: %.1f x %.1f", box, box2 or "failed", sw, sh)
     return fit, sw * THUMB_MARGIN, sh * THUMB_MARGIN
 end
+
+concommand.Add("sandswep_iconinfo", function()
+    for name, line in SortedPairs(measureLog) do print("[sandswep icon] " .. name .. ": " .. line) end
+end)
 
 local function RootMatrix(ent)
     local m = ent:GetBoneMatrix(0)
@@ -145,7 +182,7 @@ local function ThumbFor(st, slotName, id)
     local geoKey = wep:GetClass() .. "|" .. key
     local geo = geometry[geoKey]
     if not geo then
-        local center, sw, sh = Measure(st, ent, camAng)
+        local center, sw, sh = Measure(st, ent, root, camAng, geoKey)
         if not center then
             ent:Remove()
             thumbs[key] = false
@@ -497,67 +534,6 @@ local function AddOptionTile(st, slotName, id)
     st.strip:AddItem(tile)
 end
 
-local function AddHotspot(st, slotName)
-    local wep, slot = st.wep, st.slots[slotName]
-    local spot = vgui.Create("DButton", st.frame)
-    spot:SetText("")
-    spot:SetSize(st.spotSize, st.spotSize)
-    spot:SetVisible(false)
-    spot.Paint = function(self, w, h)
-        local id, def = Fitted(wep, slotName)
-        local hovered, on = self:IsHovered(), st.selected == slotName
-        if hovered then st.hoverSlot = slotName end
-
-        surface.SetDrawColor(on and COL_ROW_HI or COL_ROW)
-        surface.DrawRect(0, 0, w, h)
-        if hovered then
-            surface.SetDrawColor(COL_HOVER)
-            surface.DrawRect(0, 0, w, h)
-        end
-
-        local inset = math.Round(2 * st.scale)
-        if not DrawThumb(st, self, slotName, id, SlotSkin(wep, slotName), inset, inset, w - inset * 2, h - inset * 2) then
-            DrawPlus(w * 0.5, h * 0.5, w * 0.45, id and COL_TEXT or COL_DIM)
-        end
-
-        if on then
-            surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
-            surface.DrawOutlinedRect(0, 0, w, h, math.max(1, math.Round(2 * st.scale)))
-        end
-    end
-    spot.DoClick = function() SelectSlot(st, slotName) end
-    spot.DoRightClick = function() ClearSlot(st, slotName) end
-    st.spots[slotName] = spot
-end
-
-local function PlaceHotspots(st)
-    local anchors, size = st.frame.anchors, st.spotSize
-    local placed = {}
-    for _, slotName in ipairs(st.slotList) do
-        local spot, anchor = st.spots[slotName], anchors[slotName]
-        if IsValid(spot) then
-            if anchor then
-                local x, y = anchor.x - size * 0.5, anchor.y - size * 0.5
-                local moved = true
-                while moved do
-                    moved = false
-                    for _, p in ipairs(placed) do
-                        if math.abs(p.x - x) < size + 2 and math.abs(p.y - y) < size + 2 then
-                            x = p.x + size + 2
-                            moved = true
-                        end
-                    end
-                end
-                placed[#placed + 1] = { x = x, y = y }
-                spot:SetPos(math.Round(x), math.Round(y))
-                spot:SetVisible(true)
-            else
-                spot:SetVisible(false)
-            end
-        end
-    end
-end
-
 local function SolveBarLayout(st)
     local frame, scale, rects = st.frame, st.scale, st.rects
     local w, h = frame:GetSize()
@@ -609,26 +585,12 @@ local function DrawBarOverlay(st)
         DrawSpaced(value, "SandAtt_Small", head.x + SpacedWidth(title, "SandAtt_Slot", 1) + math.Round(14 * scale),
             head.y + math.Round(9 * scale), def and COL_TEXT or COL_DIM, 2)
     end
-
-    local hover = st.hoverSlot and st.spots[st.hoverSlot]
-    if IsValid(hover) and hover:IsVisible() and hover:IsHovered() then
-        local x, y = hover:GetPos()
-        local label = string.upper(st.slots[st.hoverSlot].Name or st.hoverSlot)
-        local spacing = math.Round(2 * scale)
-        local tw = SpacedWidth(label, "SandAtt_Small", spacing)
-        local lx, ly = x + st.spotSize + math.Round(6 * scale), y + (st.spotSize - math.Round(20 * scale)) * 0.5
-        surface.SetDrawColor(COL_ROW.r, COL_ROW.g, COL_ROW.b, 230)
-        surface.DrawRect(lx, ly, tw + math.Round(12 * scale), math.Round(20 * scale))
-        DrawSpaced(label, "SandAtt_Small", lx + math.Round(6 * scale), ly + (math.Round(20 * scale) - draw.GetFontHeight("SandAtt_Small")) * 0.5, COL_TEXT, spacing)
-    end
 end
 
 function Internal.BuildBarMenu(st)
     local frame, wep, scale, preview = st.frame, st.wep, st.scale, st.preview
 
     st.tileW, st.tileH = math.Round(124 * scale), math.Round(96 * scale)
-    st.spotSize = math.Round(26 * scale)
-    st.spots = {}
 
     st.strip = Strip(frame, math.Round(4 * scale), st.tileW)
     st.slotOffset = 0
@@ -676,16 +638,6 @@ function Internal.BuildBarMenu(st)
 
         st.RebuildStrip(true)
 
-        for _, spot in pairs(st.spots) do
-            if IsValid(spot) then spot:Remove() end
-        end
-        st.spots = {}
-        frame.anchorSlots = {}
-        for _, slotName in ipairs(st.slotList) do
-            AddHotspot(st, slotName)
-            frame.anchorSlots[slotName] = st.slots[slotName]
-        end
-
         frame.lastKey = wep:GetAttData() .. "|" .. (wep.GetAttSkins and wep:GetAttSkins() or "")
     end
     frame.Rebuild = Rebuild
@@ -711,7 +663,6 @@ function Internal.BuildBarMenu(st)
         if attKey ~= self.lastKey then Rebuild() end
 
         SolveBarLayout(st)
-        PlaceHotspots(st)
     end
 
     frame.Paint = function(self, w, h)

@@ -224,8 +224,30 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
                 self.anchors[name] = { x = lx, y = ly }
             end
         end
+
+        for name, slot in pairs(self.anchorSlots or {}) do
+            local anchorPos = AnchorPos(preview, name, slot)
+            if anchorPos then
+                local screen = anchorPos:ToScreen()
+                local lx, ly = self:ScreenToLocal(screen.x, screen.y)
+                self.anchors[name] = { x = lx, y = ly }
+            else
+                self.anchors[name] = nil
+            end
+        end
     cam.End3D()
 end
+Internal.DrawPreviewGun = DrawPreviewGun
+
+local function DrawMenuBackground(self, w, h)
+    Derma_DrawBackgroundBlur(self, self.startTime)
+    surface.SetDrawColor(10, 10, 10, 170)
+    surface.DrawRect(0, 0, w, h)
+    surface.SetMaterial(MAT_GRADIENT)
+    surface.SetDrawColor(120, 110, 90, 40)
+    surface.DrawTexturedRect(0, 0, w, h)
+end
+Internal.DrawMenuBackground = DrawMenuBackground
 
 local function DrawAnchorLines(self, scale)
     for name, group in pairs(self.groups) do
@@ -396,6 +418,20 @@ function SandSwep.OpenAttachMenu(wep)
     end
 
     local st = { frame = frame, wep = wep, preview = preview, scale = scale, rects = {} }
+    st.btnH, st.btnGap = math.Round(30 * scale), math.Round(6 * scale)
+    st.ShouldClose = function() return ActiveSandSwep() ~= wep or CustomizeBlocked(wep) end
+
+    local menuRemove = frame.OnRemove
+    frame.OnRemove = function(self)
+        if IsValid(st.presetPanel) then st.presetPanel:Remove() end
+        if menuRemove then menuRemove(self) end
+    end
+
+    if wep.CustomizeMenu == "bar" then
+        Internal.BuildBarMenu(st)
+        return
+    end
+
     st.rows = { top = {}, bottom = {}, right = {}, fixed = {} }
 
     local function Rebuild()
@@ -406,13 +442,6 @@ function SandSwep.OpenAttachMenu(wep)
     Rebuild()
 
     st.summary = SummaryRows(wep)
-    st.btnH, st.btnGap = math.Round(30 * scale), math.Round(6 * scale)
-
-    local menuRemove = frame.OnRemove
-    frame.OnRemove = function(self)
-        if IsValid(st.presetPanel) then st.presetPanel:Remove() end
-        if menuRemove then menuRemove(self) end
-    end
 
     AddMenuButtons(st)
 
@@ -421,8 +450,7 @@ function SandSwep.OpenAttachMenu(wep)
         if now - self.lastUpdate < UPDATE_INTERVAL then return end
         self.lastUpdate, self.tick = now, self.tick + 1
 
-        local current = ActiveSandSwep()
-        if current ~= wep or CustomizeBlocked(wep) then
+        if st.ShouldClose() then
             SandSwep.CloseAttachMenu()
             return
         end
@@ -434,13 +462,7 @@ function SandSwep.OpenAttachMenu(wep)
     end
 
     frame.Paint = function(self, w, h)
-        Derma_DrawBackgroundBlur(self, self.startTime)
-        surface.SetDrawColor(10, 10, 10, 170)
-        surface.DrawRect(0, 0, w, h)
-        surface.SetMaterial(MAT_GRADIENT)
-        surface.SetDrawColor(120, 110, 90, 40)
-        surface.DrawTexturedRect(0, 0, w, h)
-
+        DrawMenuBackground(self, w, h)
         DrawPreviewGun(self, preview, wep, st.rects.gun, w, h)
         DrawAnchorLines(self, scale)
         DrawSummary(st)

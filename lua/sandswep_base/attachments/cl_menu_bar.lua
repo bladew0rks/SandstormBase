@@ -9,31 +9,55 @@ local L = rtxlib.layout
 local UPDATE_INTERVAL = 1 / 60
 local COL_HOVER = Color(COL_RED.r, COL_RED.g, COL_RED.b, 80)
 local THUMB_FOV = 28
+local THUMB_FILL = 0.85
 local BUTTON_ORDER = { "presets", "shuffle", "reset" }
 
 local thumbs = {}
 
-local function FrameThumb(ent)
-    ent:SetupBones()
-    local mins, maxs = ent:GetRenderBounds()
-    local size = maxs - mins
-    local center = (mins + maxs) * 0.5
-
-    local axis
-    if size.x <= size.y and size.x <= size.z then
-        axis = Vector(1, 0, 0)
-    elseif size.y <= size.z then
-        axis = Vector(0, 1, 0)
-    else
-        axis = Vector(0, 0, 1)
+local function MeshBounds(ent, model)
+    local mins, maxs
+    for _, part in ipairs(util.GetModelMeshes(model) or {}) do
+        for _, vert in ipairs(part.verticies or part.triangles or {}) do
+            local p = vert.pos
+            if mins then
+                mins.x, mins.y, mins.z = math.min(mins.x, p.x), math.min(mins.y, p.y), math.min(mins.z, p.z)
+                maxs.x, maxs.y, maxs.z = math.max(maxs.x, p.x), math.max(maxs.y, p.y), math.max(maxs.z, p.z)
+            else
+                mins, maxs = Vector(p.x, p.y, p.z), Vector(p.x, p.y, p.z)
+            end
+        end
     end
 
-    local depth = math.abs(size:Dot(axis))
-    local span = math.max(size.x * (1 - axis.x), size.y * (1 - axis.y), size.z * (1 - axis.z), 0.5)
-    local dist = span * 0.6 / math.tan(math.rad(THUMB_FOV * 0.5)) + depth * 0.5
-    local pos = center + axis * dist
+    if not mins then
+        ent:SetupBones()
+        mins, maxs = ent:GetRenderBounds()
+    end
 
-    return { pos = pos, ang = (center - pos):Angle() }
+    return mins, maxs
+end
+
+local function Extent(dir, size)
+    return math.abs(dir.x) * size.x + math.abs(dir.y) * size.y + math.abs(dir.z) * size.z
+end
+
+local function FrameThumb(ent, model)
+    local mins, maxs = MeshBounds(ent, model)
+    local size = maxs - mins
+
+    local view, up
+    if size.z <= size.x and size.z <= size.y then
+        view, up = Vector(0, 0, 1), size.x >= size.y and Vector(0, 1, 0) or Vector(1, 0, 0)
+    elseif size.y <= size.x then
+        view, up = Vector(0, -1, 0), Vector(0, 0, 1)
+    else
+        view, up = Vector(1, 0, 0), Vector(0, 0, 1)
+    end
+
+    local ang = (view * -1):AngleEx(up)
+    return {
+        center = (mins + maxs) * 0.5, view = view, ang = ang,
+        sw = math.max(Extent(ang:Right(), size), 0.1), sh = math.max(Extent(up, size), 0.1), depth = Extent(view, size),
+    }
 end
 
 local function ThumbFor(model)
@@ -46,7 +70,7 @@ local function ThumbFor(model)
     ent:SetNoDraw(true)
     ent:SetPos(vector_origin)
     ent:SetAngles(angle_zero)
-    thumb = FrameThumb(ent)
+    thumb = FrameThumb(ent, model)
     thumb.ent = ent
     thumbs[model] = thumb
 
@@ -68,12 +92,15 @@ local function DrawThumb(pnl, def, skin, x, y, w, h, clip)
 
     local sx, sy = pnl:LocalToScreen(x, y)
     local ent, ang = thumb.ent, thumb.ang
+    local tanV = math.tan(math.rad(THUMB_FOV * 0.5)) * 0.75
+    local tanH = tanV * w / math.max(h, 1)
+    local dist = math.max(thumb.sw * 0.5 / (tanH * THUMB_FILL), thumb.sh * 0.5 / (tanV * THUMB_FILL)) + thumb.depth * 0.5
     local fwd, right, up = ang:Forward(), ang:Right(), ang:Up()
     ent:SetSkin(skin or 0)
 
     if clip then render.SetScissorRect(clip.x, clip.y, clip.x + clip.w, clip.y + clip.h, true) end
     render.ClearDepth()
-    cam.Start3D(thumb.pos, ang, THUMB_FOV, sx, sy, w, h, 0.5, 4096)
+    cam.Start3D(thumb.center + thumb.view * dist, ang, THUMB_FOV, sx, sy, w, h, 0.5, 4096)
         render.SuppressEngineLighting(true)
         render.ResetModelLighting(0.3, 0.3, 0.32)
         render.SetLocalModelLights({

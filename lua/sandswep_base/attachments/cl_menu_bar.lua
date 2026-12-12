@@ -204,18 +204,14 @@ local function TilePaint(st, self, w, h, def, skin, label, state, empty)
     local labelH = math.Round(24 * scale)
     local hovered = self:IsHovered()
 
-    if state == "back" then
-        surface.SetDrawColor(hovered and Color(225, 70, 52) or COL_RED)
-    else
-        surface.SetDrawColor(state == "blocked" and COL_ROW_OFF or (hovered and COL_ROW_HI or COL_ROW))
-    end
+    surface.SetDrawColor(state == "blocked" and COL_ROW_OFF or (hovered and COL_ROW_HI or COL_ROW))
     surface.DrawRect(0, 0, w, h)
 
     local pad = math.Round(6 * scale)
     local areaH = h - labelH
     if not DrawThumb(self, def, skin, pad, pad, w - pad * 2, areaH - pad, st.strip:Clip()) then
         if empty then
-            DrawPlus(w * 0.5, areaH * 0.5 + pad * 0.5, math.Round(22 * scale), state == "back" and COL_TEXT or COL_DIM)
+            DrawPlus(w * 0.5, areaH * 0.5 + pad * 0.5, math.Round(22 * scale), COL_DIM)
         elseif def then
             DrawWrapped(string.upper(def.Name or ""), "SandAtt_Small", w * 0.5, areaH * 0.5 + pad * 0.5, w - pad * 2,
                 state == "blocked" and COL_OFF or COL_DIM, 1, 3)
@@ -224,9 +220,14 @@ local function TilePaint(st, self, w, h, def, skin, label, state, empty)
 
     local spacing = math.Round(3 * scale)
     local text = Truncate(label, "SandAtt_Item", spacing, w - pad * 2)
-    local bright = state == "on" or state == "back"
     DrawSpaced(text, "SandAtt_Item", pad, h - labelH + (labelH - draw.GetFontHeight("SandAtt_Item")) * 0.5,
-        state == "blocked" and COL_OFF or (bright and COL_TEXT or COL_DIM), spacing)
+        state == "blocked" and COL_OFF or ((state == "on" or hovered) and COL_TEXT or COL_DIM), spacing)
+
+    if state == "on" then
+        local bar = math.max(2, math.Round(4 * scale))
+        surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
+        surface.DrawRect(0, h - bar, w, bar)
+    end
 end
 
 local function SelectSlot(st, slotName)
@@ -236,7 +237,7 @@ local function SelectSlot(st, slotName)
     SandSwep.UISound("ui_navigate")
 end
 
-local function AddSlotTile(st, slotName, back)
+local function AddSlotTile(st, slotName)
     local wep, slot = st.wep, st.slots[slotName]
     local tile = vgui.Create("DButton")
     tile:SetText("")
@@ -244,15 +245,28 @@ local function AddSlotTile(st, slotName, back)
     tile:SetTooltip(slot.Name or slotName)
     tile.Paint = function(self, w, h)
         local id, def = Fitted(wep, slotName)
-        TilePaint(st, self, w, h, def, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), back and "back" or (id and "on"), not id)
-
-        if id and not back then
-            local dot = math.Round(5 * st.scale)
-            surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
-            surface.DrawRect(w - dot - math.Round(4 * st.scale), math.Round(4 * st.scale), dot, dot)
-        end
+        TilePaint(st, self, w, h, def, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), id and "on", not id)
     end
     tile.DoClick = function() SelectSlot(st, slotName) end
+    st.strip:AddItem(tile)
+end
+
+local function AddBackTile(st)
+    local tile = vgui.Create("DButton")
+    tile:SetText("")
+    tile:SetWide(st.tileW)
+    tile.Paint = function(self, w, h)
+        TilePaint(st, self, w, h, nil, 0, "BACK", nil, false)
+
+        local scale = st.scale
+        local size = math.Round(14 * scale)
+        local cx, cy = w * 0.5 - size * 0.25, (h - math.Round(24 * scale)) * 0.5 + math.Round(3 * scale)
+        local col = self:IsHovered() and COL_TEXT or COL_DIM
+        local width = math.max(2, math.Round(3 * scale))
+        SandSwep.UI.Line(cx + size * 0.5, cy - size, cx - size * 0.5, cy, width, col)
+        SandSwep.UI.Line(cx - size * 0.5, cy, cx + size * 0.5, cy + size, width, col)
+    end
+    tile.DoClick = function() SelectSlot(st, st.selected) end
     st.strip:AddItem(tile)
 end
 
@@ -510,7 +524,7 @@ function Internal.BuildBarMenu(st)
 
         local slot = st.selected and st.slots[st.selected]
         if slot then
-            AddSlotTile(st, st.selected, true)
+            AddBackTile(st)
             for _, id in ipairs(slot.Attachments or {}) do
                 if SandSwep.Attachments[id] then AddOptionTile(st, st.selected, id) end
             end

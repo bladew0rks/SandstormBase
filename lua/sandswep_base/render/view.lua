@@ -1590,7 +1590,7 @@ local function DrawAimDot(wep)
 end
 
 function SWEP:DoDrawCrosshair()
-    if self:IsSafe() or self:GetAimProgress() > 0.1 then return true end
+    if self:IsSafe() or self:GetAimProgress() > 0.1 or LocalPlayer().SandSwepMenuOpen then return true end
     if cvCrosshair:GetBool() and not self:IsReloading() then
         DrawAimDot(self)
         return true

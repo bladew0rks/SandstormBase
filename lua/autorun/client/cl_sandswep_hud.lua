@@ -629,6 +629,7 @@ local cvDrawHUD = GetConVar("cl_drawhud")
 local function PaintHUD()
     if not cvEnable:GetBool() then return end
     if not cvDrawHUD:GetBool() then return end
+    if LocalPlayer().SandSwepMenuOpen then return end
 
     local wep = ActiveSandSwep()
     if not (IsValid(wep) and wep.IsReloading and wep.GetFireModeIndex) then

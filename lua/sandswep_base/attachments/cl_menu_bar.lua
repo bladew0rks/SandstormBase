@@ -16,6 +16,7 @@ local thumbs = {}
 
 local MEASURE_W, MEASURE_H = 128, 64
 local MEASURE_FILL = 0.8
+local MEASURE_LOOSE = 0.45
 local THUMB_MARGIN = 1.08
 local geometry = {}
 local measureRT
@@ -26,7 +27,6 @@ local function ViewTans(w, h)
 end
 
 local MASK_TOLERANCE = 24
-local MASK_FULL = 0.85
 local measureLog = {}
 
 local function MeasureTarget()
@@ -55,7 +55,7 @@ local function ReadbackWorks()
     return readback
 end
 
-local function MaskBounds(ent, center, ang, dist)
+local function MaskBounds(ent, center, ang, dist, step)
     render.PushRenderTarget(MeasureTarget())
     render.Clear(255, 0, 255, 255, true, true)
     render.CapturePixels()
@@ -72,8 +72,8 @@ local function MaskBounds(ent, center, ang, dist)
 
     render.CapturePixels()
     local x0, y0, x1, y1 = math.huge, math.huge, -1, -1
-    for y = 0, MEASURE_H - 1, 2 do
-        for x = 0, MEASURE_W - 1, 2 do
+    for y = 0, MEASURE_H - 1, step do
+        for x = 0, MEASURE_W - 1, step do
             local r, g, bl = render.ReadPixel(x, y)
             if math.abs(r - br) > MASK_TOLERANCE or math.abs(g - bg) > MASK_TOLERANCE or math.abs(bl - bb) > MASK_TOLERANCE then
                 x0, x1 = math.min(x0, x), math.max(x1, x)
@@ -84,12 +84,13 @@ local function MaskBounds(ent, center, ang, dist)
     render.PopRenderTarget()
 
     if x1 < 0 then return nil, "empty" end
-    if (x1 - x0) > MEASURE_W * MASK_FULL and (y1 - y0) > MEASURE_H * MASK_FULL then return nil, "full" end
-    return x0 - 1, y0 - 1, x1 + 2, y1 + 2
+
+    local touch = x0 <= step or y0 <= step or x1 >= MEASURE_W - 1 - step or y1 >= MEASURE_H - 1 - step
+    return x0 - step * 0.5, y0 - step * 0.5, x1 + step * 0.5 + 1, y1 + step * 0.5 + 1, touch
 end
 
-local function FitMask(ent, center, ang, dist)
-    local x0, y0, x1, y1 = MaskBounds(ent, center, ang, dist)
+local function FitMask(ent, center, ang, dist, step)
+    local x0, y0, x1, y1, touch = MaskBounds(ent, center, ang, dist, step)
     if not x0 then return nil, y0 end
 
     local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
@@ -97,7 +98,7 @@ local function FitMask(ent, center, ang, dist)
     local u0, u1 = (1 - y1 / MEASURE_H * 2) * dist * tanV, (1 - y0 / MEASURE_H * 2) * dist * tanV
     local fit = center + ang:Right() * ((r0 + r1) * 0.5) + ang:Up() * ((u0 + u1) * 0.5)
 
-    return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1), string.format("%d,%d-%d,%d", x0, y0, x1, y1)
+    return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1), string.format("%d,%d-%d,%d", x0, y0, x1, y1), touch
 end
 
 local function BoundsFit(ent, root)
@@ -113,9 +114,10 @@ local function Measure(st, ent, root, ang, name)
     local center = preview.center or vector_origin
     local length = math.max(preview.length or 30, 20)
 
-    local fit, sw, sh, box
+    local fit, sw, sh, box, touch
     if ReadbackWorks() then
-        fit, sw, sh, box = FitMask(ent, center, ang, length * 0.75 / tanH)
+        fit, sw, sh, box, touch = FitMask(ent, center, ang, length * 0.75 / tanH, 2)
+        if fit and touch and sw > length and sh > length * 0.4 then fit, sw = nil, "full" end
     else
         sw = "no readback"
     end
@@ -126,11 +128,23 @@ local function Measure(st, ent, root, ang, name)
         return fit, sw, sh
     end
 
-    local dist = math.max(sw * 0.5 / (tanH * MEASURE_FILL), sh * 0.5 / (tanV * MEASURE_FILL))
-    local fit2, sw2, sh2, box2 = FitMask(ent, fit, ang, dist)
-    if fit2 then fit, sw, sh = fit2, sw2, sh2 end
+    local fill, note = MEASURE_LOOSE, box
+    for _ = 1, 6 do
+        local dist = math.max(sw * 0.5 / (tanH * fill), sh * 0.5 / (tanV * fill))
+        local fit2, sw2, sh2, box2, touch2 = FitMask(ent, fit, ang, dist, 1)
+        if fit2 and not touch2 then
+            fit, sw, sh, note = fit2, sw2, sh2, note .. " > " .. box2
+            if fill == MEASURE_FILL then break end
+            fill = MEASURE_FILL
+        elseif fill == MEASURE_FILL then
+            note = note .. " > tight clipped"
+            break
+        else
+            sw, sh, note = sw * 1.5, sh * 1.5, note .. " > out"
+        end
+    end
 
-    measureLog[name] = string.format("pass1 %s pass2 %s: %.1f x %.1f", box, box2 or "failed", sw, sh)
+    measureLog[name] = string.format("%s: %.1f x %.1f", note, sw, sh)
     return fit, sw * THUMB_MARGIN, sh * THUMB_MARGIN
 end
 
@@ -150,6 +164,23 @@ end
 
 local THUMB_WARMUP = 2
 
+local function MountThumb(st, thumb)
+    local ent, wep, gun = thumb.ent, st.wep, st.preview.gun
+    if not IsValid(gun) then return end
+
+    local offset = wep.GetAttachmentOffset and wep:GetAttachmentOffset(thumb.slot, thumb.id, thumb.def)
+    local framePos, frameAng = offset and SandSwep.OffsetFrame(gun, offset)
+    if framePos then
+        local pos, ang = LocalToWorld(offset.Pos or vector_origin, offset.Ang or angle_zero, framePos, frameAng)
+        ent:SetParent(nil)
+        ent:SetPos(pos)
+        ent:SetAngles(ang)
+    elseif not offset then
+        ent:SetParent(gun)
+        ent:AddEffects(EF_BONEMERGE)
+    end
+end
+
 local function SpawnThumb(st, slotName, id, def)
     local ent = ClientsideModel(def.Model, RENDERGROUP_OPAQUE)
     if not IsValid(ent) then return false end
@@ -157,23 +188,18 @@ local function SpawnThumb(st, slotName, id, def)
     ent:SetNoDraw(true)
     ent:SetPos(vector_origin)
     ent:SetAngles(angle_zero)
+    if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
 
-    local wep, gun = st.wep, st.preview.gun
-    if IsValid(gun) then
-        if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
-        local offset = wep.GetAttachmentOffset and wep:GetAttachmentOffset(slotName, id, def)
-        local framePos, frameAng = offset and SandSwep.OffsetFrame(gun, offset)
-        if framePos then
-            local pos, ang = LocalToWorld(offset.Pos or vector_origin, offset.Ang or angle_zero, framePos, frameAng)
-            ent:SetPos(pos)
-            ent:SetAngles(ang)
-        elseif not offset then
-            ent:SetParent(gun)
-            ent:AddEffects(EF_BONEMERGE)
-        end
+    local thumb = { ent = ent, born = FrameNumber(), slot = slotName, id = id, def = def }
+    MountThumb(st, thumb)
+
+    return thumb
+end
+
+local function RemountThumbs(st)
+    for _, thumb in pairs(thumbs) do
+        if thumb and IsValid(thumb.ent) then MountThumb(st, thumb) end
     end
-
-    return { ent = ent, born = FrameNumber() }
 end
 
 local function FinishThumb(st, thumb, key)
@@ -193,7 +219,7 @@ local function FinishThumb(st, thumb, key)
         geometry[geoKey] = geo
     end
 
-    thumb.ang, thumb.view, thumb.center = camAng, camFwd * -1, root * geo.local_center
+    thumb.geo, thumb.center = geo, root * geo.local_center
     thumb.sw, thumb.sh, thumb.depth = geo.sw, geo.sh, 0
     thumb.ready = true
 end
@@ -236,7 +262,10 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     if not thumb then return false end
 
     local sx, sy = pnl:LocalToScreen(x, y)
-    local ent, ang = thumb.ent, thumb.ang
+    local ent = thumb.ent
+    local camFwd = (st.preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
+    local ang = camFwd:Angle()
+    thumb.center = RootMatrix(ent) * thumb.geo.local_center
     local tanH, tanV = ViewTans(w, math.max(h, 1))
     local dist = math.max(thumb.sw * 0.5 / (tanH * THUMB_FILL), thumb.sh * 0.5 / (tanV * THUMB_FILL)) + thumb.depth * 0.5
     local fwd, right, up = ang:Forward(), ang:Right(), ang:Up()
@@ -244,7 +273,7 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
 
     if clip then render.SetScissorRect(clip.x, clip.y, clip.x + clip.w, clip.y + clip.h, true) end
     render.ClearDepth()
-    cam.Start3D(thumb.center + thumb.view * dist, ang, THUMB_FOV, sx, sy, w, h, 0.5, 4096)
+    cam.Start3D(thumb.center - camFwd * dist, ang, THUMB_FOV, sx, sy, w, h, 0.5, 4096)
         render.SuppressEngineLighting(true)
         render.ResetModelLighting(0.3, 0.3, 0.32)
         render.SetLocalModelLights({
@@ -651,8 +680,8 @@ function Internal.BuildBarMenu(st)
     end
 
     local function Rebuild()
-        ClearThumbs()
         Internal.BuildPreview(preview, wep)
+        RemountThumbs(st)
         st.slots = wep:GetAttachmentSlots()
         st.slotList = SlotList(wep)
 

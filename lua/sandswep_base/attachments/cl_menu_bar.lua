@@ -14,69 +14,85 @@ local BUTTON_ORDER = { "presets", "shuffle", "reset" }
 
 local thumbs = {}
 
-local MAX_SAMPLES = 3000
-local THUMB_MARGIN = 1.05
+local MEASURE_W, MEASURE_H = 128, 64
+local MEASURE_FILL = 0.8
+local THUMB_MARGIN = 1.08
 local geometry = {}
+local measureRT
 
-local function BoneMatrices(ent)
-    local list = {}
-    for i = 0, ent:GetBoneCount() - 1 do list[i] = ent:GetBoneMatrix(i) end
-    return list
+local function ViewTans(w, h)
+    local tanV = math.tan(math.rad(THUMB_FOV * 0.5)) * 0.75
+    return tanV * w / h, tanV
 end
 
-local function Measure(ent, model, bind, placed, right, up, fwd)
-    local skin = {}
-    for i, m in pairs(placed) do
-        local b = bind[i]
-        skin[i] = (m and b) and m * b:GetInverseTR() or nil
-    end
-    local root = skin[0] or Matrix()
+local function MaskBounds(ent, center, ang, dist)
+    measureRT = measureRT or GetRenderTargetEx("sandswep_thumb_measure", MEASURE_W, MEASURE_H, RT_SIZE_LITERAL,
+        MATERIAL_RT_DEPTH_SEPARATE, 0, 0, IMAGE_FORMAT_RGBA8888)
 
-    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
-    local meshes = util.GetModelMeshes(model) or {}
-    local total = 0
-    for _, part in ipairs(meshes) do total = total + #(part.verticies or part.triangles or {}) end
-    local stride = math.max(1, math.ceil(total / MAX_SAMPLES))
+    render.PushRenderTarget(measureRT)
+    render.Clear(255, 0, 255, 255, true, true)
+    cam.Start3D(center - ang:Forward() * dist, ang, THUMB_FOV, 0, 0, MEASURE_W, MEASURE_H, 0.5, 8192)
+        render.SuppressEngineLighting(true)
+        render.ResetModelLighting(1, 1, 1)
+        render.SetColorModulation(1, 1, 1)
+        render.SetBlend(1)
+        ent:DrawModel()
+        render.SuppressEngineLighting(false)
+    cam.End3D()
 
-    local function Add(p)
-        local r, u, f = p:Dot(right), p:Dot(up), p:Dot(fwd)
-        lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
-        lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
-        lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
-    end
-
-    for _, part in ipairs(meshes) do
-        local verts = part.verticies or part.triangles or {}
-        for i = 1, #verts, stride do
-            local vert = verts[i]
-            local weights = vert.weights
-            if weights and #weights > 0 then
-                local x, y, z, sum = 0, 0, 0, 0
-                for _, wgt in ipairs(weights) do
-                    local p = (skin[wgt.bone] or root) * vert.pos
-                    x, y, z, sum = x + p.x * wgt.weight, y + p.y * wgt.weight, z + p.z * wgt.weight, sum + wgt.weight
-                end
-                if sum > 0 then Add(Vector(x / sum, y / sum, z / sum)) end
-            else
-                Add(root * vert.pos)
+    render.CapturePixels()
+    local x0, y0, x1, y1 = math.huge, math.huge, -1, -1
+    for y = 0, MEASURE_H - 1, 2 do
+        for x = 0, MEASURE_W - 1, 2 do
+            local r, g, bl = render.ReadPixel(x, y)
+            if r ~= 255 or g ~= 0 or bl ~= 255 then
+                x0, x1 = math.min(x0, x), math.max(x1, x)
+                y0, y1 = math.min(y0, y), math.max(y1, y)
             end
         end
     end
+    render.PopRenderTarget()
 
-    if lo[1] > hi[1] then
-        local mins, maxs = ent:GetRenderBounds()
-        for i = 0, 7 do
-            Add(root * Vector(bit.band(i, 1) > 0 and maxs.x or mins.x, bit.band(i, 2) > 0 and maxs.y or mins.y, bit.band(i, 4) > 0 and maxs.z or mins.z))
-        end
-    end
+    if x1 < 0 then return end
+    return x0 - 1, y0 - 1, x1 + 2, y1 + 2
+end
 
-    local center = right * ((lo[1] + hi[1]) * 0.5) + up * ((lo[2] + hi[2]) * 0.5) + fwd * ((lo[3] + hi[3]) * 0.5)
-    local rootPlaced = placed[0] or Matrix()
-    return {
-        local_center = rootPlaced:GetInverseTR() * center,
-        sw = math.max(hi[1] - lo[1], 0.1) * THUMB_MARGIN, sh = math.max(hi[2] - lo[2], 0.1) * THUMB_MARGIN,
-        depth = hi[3] - lo[3],
-    }
+local function FitMask(ent, center, ang, dist)
+    local x0, y0, x1, y1 = MaskBounds(ent, center, ang, dist)
+    if not x0 then return end
+
+    local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
+    local r0, r1 = (x0 / MEASURE_W * 2 - 1) * dist * tanH, (x1 / MEASURE_W * 2 - 1) * dist * tanH
+    local u0, u1 = (1 - y1 / MEASURE_H * 2) * dist * tanV, (1 - y0 / MEASURE_H * 2) * dist * tanV
+    local fit = center + ang:Right() * ((r0 + r1) * 0.5) + ang:Up() * ((u0 + u1) * 0.5)
+
+    return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1)
+end
+
+local function Measure(st, ent, ang)
+    local preview = st.preview
+    local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
+    local center = preview.center or vector_origin
+    local length = math.max(preview.length or 30, 20)
+
+    local fit, sw, sh = FitMask(ent, center, ang, length * 0.75 / tanH)
+    if not fit then return end
+
+    local dist = math.max(sw * 0.5 / (tanH * MEASURE_FILL), sh * 0.5 / (tanV * MEASURE_FILL))
+    local fit2, sw2, sh2 = FitMask(ent, fit, ang, dist)
+    if fit2 then fit, sw, sh = fit2, sw2, sh2 end
+
+    return fit, sw * THUMB_MARGIN, sh * THUMB_MARGIN
+end
+
+local function RootMatrix(ent)
+    local m = ent:GetBoneMatrix(0)
+    if m then return m end
+
+    m = Matrix()
+    m:SetTranslation(ent:GetPos())
+    m:SetAngles(ent:GetAngles())
+    return m
 end
 
 local function ThumbFor(st, slotName, id)
@@ -104,14 +120,6 @@ local function ThumbFor(st, slotName, id)
     ent:SetPos(vector_origin)
     ent:SetAngles(angle_zero)
 
-    local geoKey = st.wep:GetClass() .. "|" .. key
-    local geo = geometry[geoKey]
-    local bind
-    if not geo then
-        ent:SetupBones()
-        bind = BoneMatrices(ent)
-    end
-
     local preview, wep = st.preview, st.wep
     local gun = preview.gun
     if IsValid(gun) then
@@ -132,16 +140,22 @@ local function ThumbFor(st, slotName, id)
 
     local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
     local camAng = camFwd:Angle()
+    local root = RootMatrix(ent)
+
+    local geoKey = wep:GetClass() .. "|" .. key
+    local geo = geometry[geoKey]
     if not geo then
-        geo = Measure(ent, def.Model, bind, BoneMatrices(ent), camAng:Right(), camAng:Up(), camFwd)
+        local center, sw, sh = Measure(st, ent, camAng)
+        if not center then
+            ent:Remove()
+            thumbs[key] = false
+            return
+        end
+        geo = { local_center = root:GetInverseTR() * center, sw = sw, sh = sh }
         geometry[geoKey] = geo
     end
 
-    local root = ent:GetBoneMatrix(0) or Matrix()
-    thumb = {
-        ent = ent, ang = camAng, view = camFwd * -1, center = root * geo.local_center,
-        sw = geo.sw, sh = geo.sh, depth = geo.depth,
-    }
+    thumb = { ent = ent, ang = camAng, view = camFwd * -1, center = root * geo.local_center, sw = geo.sw, sh = geo.sh, depth = 0 }
     thumbs[key] = thumb
 
     return thumb
@@ -162,8 +176,7 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
 
     local sx, sy = pnl:LocalToScreen(x, y)
     local ent, ang = thumb.ent, thumb.ang
-    local tanV = math.tan(math.rad(THUMB_FOV * 0.5)) * 0.75
-    local tanH = tanV * w / math.max(h, 1)
+    local tanH, tanV = ViewTans(w, math.max(h, 1))
     local dist = math.max(thumb.sw * 0.5 / (tanH * THUMB_FILL), thumb.sh * 0.5 / (tanV * THUMB_FILL)) + thumb.depth * 0.5
     local fwd, right, up = ang:Forward(), ang:Right(), ang:Up()
     ent:SetSkin(skin or 0)

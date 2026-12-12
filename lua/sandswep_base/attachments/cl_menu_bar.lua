@@ -14,26 +14,69 @@ local BUTTON_ORDER = { "presets", "shuffle", "reset" }
 
 local thumbs = {}
 
-local function MeshBounds(ent, model)
-    local mins, maxs
-    for _, part in ipairs(util.GetModelMeshes(model) or {}) do
-        for _, vert in ipairs(part.verticies or part.triangles or {}) do
-            local p = vert.pos
-            if mins then
-                mins.x, mins.y, mins.z = math.min(mins.x, p.x), math.min(mins.y, p.y), math.min(mins.z, p.z)
-                maxs.x, maxs.y, maxs.z = math.max(maxs.x, p.x), math.max(maxs.y, p.y), math.max(maxs.z, p.z)
+local MAX_SAMPLES = 3000
+local THUMB_MARGIN = 1.05
+local geometry = {}
+
+local function BoneMatrices(ent)
+    local list = {}
+    for i = 0, ent:GetBoneCount() - 1 do list[i] = ent:GetBoneMatrix(i) end
+    return list
+end
+
+local function Measure(ent, model, bind, placed, right, up, fwd)
+    local skin = {}
+    for i, m in pairs(placed) do
+        local b = bind[i]
+        skin[i] = (m and b) and m * b:GetInverseTR() or nil
+    end
+    local root = skin[0] or Matrix()
+
+    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+    local meshes = util.GetModelMeshes(model) or {}
+    local total = 0
+    for _, part in ipairs(meshes) do total = total + #(part.verticies or part.triangles or {}) end
+    local stride = math.max(1, math.ceil(total / MAX_SAMPLES))
+
+    local function Add(p)
+        local r, u, f = p:Dot(right), p:Dot(up), p:Dot(fwd)
+        lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
+        lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
+        lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
+    end
+
+    for _, part in ipairs(meshes) do
+        local verts = part.verticies or part.triangles or {}
+        for i = 1, #verts, stride do
+            local vert = verts[i]
+            local weights = vert.weights
+            if weights and #weights > 0 then
+                local x, y, z, sum = 0, 0, 0, 0
+                for _, wgt in ipairs(weights) do
+                    local p = (skin[wgt.bone] or root) * vert.pos
+                    x, y, z, sum = x + p.x * wgt.weight, y + p.y * wgt.weight, z + p.z * wgt.weight, sum + wgt.weight
+                end
+                if sum > 0 then Add(Vector(x / sum, y / sum, z / sum)) end
             else
-                mins, maxs = Vector(p.x, p.y, p.z), Vector(p.x, p.y, p.z)
+                Add(root * vert.pos)
             end
         end
     end
 
-    if not mins then
-        ent:SetupBones()
-        mins, maxs = ent:GetRenderBounds()
+    if lo[1] > hi[1] then
+        local mins, maxs = ent:GetRenderBounds()
+        for i = 0, 7 do
+            Add(root * Vector(bit.band(i, 1) > 0 and maxs.x or mins.x, bit.band(i, 2) > 0 and maxs.y or mins.y, bit.band(i, 4) > 0 and maxs.z or mins.z))
+        end
     end
 
-    return mins, maxs
+    local center = right * ((lo[1] + hi[1]) * 0.5) + up * ((lo[2] + hi[2]) * 0.5) + fwd * ((lo[3] + hi[3]) * 0.5)
+    local rootPlaced = placed[0] or Matrix()
+    return {
+        local_center = rootPlaced:GetInverseTR() * center,
+        sw = math.max(hi[1] - lo[1], 0.1) * THUMB_MARGIN, sh = math.max(hi[2] - lo[2], 0.1) * THUMB_MARGIN,
+        depth = hi[3] - lo[3],
+    }
 end
 
 local function ThumbFor(st, slotName, id)
@@ -41,8 +84,17 @@ local function ThumbFor(st, slotName, id)
     local thumb = thumbs[key]
     if thumb ~= nil then return thumb or nil end
 
+    local frame = FrameNumber()
+    if st.thumbFrame == frame then return end
+
     local def = SandSwep.Attachments[id]
-    local ent = def and def.Model and ClientsideModel(def.Model, RENDERGROUP_OPAQUE)
+    if not def or not def.Model then
+        thumbs[key] = false
+        return
+    end
+
+    st.thumbFrame = frame
+    local ent = ClientsideModel(def.Model, RENDERGROUP_OPAQUE)
     if not IsValid(ent) then
         thumbs[key] = false
         return
@@ -51,9 +103,14 @@ local function ThumbFor(st, slotName, id)
     ent:SetNoDraw(true)
     ent:SetPos(vector_origin)
     ent:SetAngles(angle_zero)
-    ent:SetupBones()
-    local mins, maxs = MeshBounds(ent, def.Model)
-    local bind = ent:GetBoneMatrix(0)
+
+    local geoKey = st.wep:GetClass() .. "|" .. key
+    local geo = geometry[geoKey]
+    local bind
+    if not geo then
+        ent:SetupBones()
+        bind = BoneMatrices(ent)
+    end
 
     local preview, wep = st.preview, st.wep
     local gun = preview.gun
@@ -70,31 +127,20 @@ local function ThumbFor(st, slotName, id)
             ent:AddEffects(EF_BONEMERGE)
         end
         gun:SetupBones()
-        ent:SetupBones()
     end
+    ent:SetupBones()
 
-    local placed = ent:GetBoneMatrix(0)
-    local toWorld = (bind and placed) and placed * bind:GetInverseTR() or Matrix()
-
-    local up = Vector(0, 0, 1)
-    local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(up)
+    local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
     local camAng = camFwd:Angle()
-    local right, camUp = camAng:Right(), camAng:Up()
-
-    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
-    for i = 0, 7 do
-        local corner = Vector(bit.band(i, 1) > 0 and maxs.x or mins.x, bit.band(i, 2) > 0 and maxs.y or mins.y, bit.band(i, 4) > 0 and maxs.z or mins.z)
-        local p = toWorld * corner
-        local r, u, f = p:Dot(right), p:Dot(camUp), p:Dot(camFwd)
-        lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
-        lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
-        lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
+    if not geo then
+        geo = Measure(ent, def.Model, bind, BoneMatrices(ent), camAng:Right(), camAng:Up(), camFwd)
+        geometry[geoKey] = geo
     end
 
+    local root = ent:GetBoneMatrix(0) or Matrix()
     thumb = {
-        ent = ent, ang = camAng, view = camFwd * -1,
-        center = right * ((lo[1] + hi[1]) * 0.5) + camUp * ((lo[2] + hi[2]) * 0.5) + camFwd * ((lo[3] + hi[3]) * 0.5),
-        sw = math.max(hi[1] - lo[1], 0.1), sh = math.max(hi[2] - lo[2], 0.1), depth = hi[3] - lo[3],
+        ent = ent, ang = camAng, view = camFwd * -1, center = root * geo.local_center,
+        sw = geo.sw, sh = geo.sh, depth = geo.depth,
     }
     thumbs[key] = thumb
 

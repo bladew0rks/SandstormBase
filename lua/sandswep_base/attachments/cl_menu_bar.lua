@@ -199,68 +199,69 @@ local function NoneName(slot)
     return string.upper(slot.NoneName or (fallback and fallback.Name) or "None")
 end
 
-local function TilePaint(st, self, w, h, def, skin, label, on, blocked, empty)
+local function TilePaint(st, self, w, h, def, skin, label, state, empty)
     local scale = st.scale
-    local labelH = math.Round(22 * scale)
+    local labelH = math.Round(24 * scale)
     local hovered = self:IsHovered()
 
-    surface.SetDrawColor(blocked and COL_ROW_OFF or ((hovered or on) and COL_ROW_HI or COL_ROW))
+    if state == "back" then
+        surface.SetDrawColor(hovered and Color(225, 70, 52) or COL_RED)
+    else
+        surface.SetDrawColor(state == "blocked" and COL_ROW_OFF or (hovered and COL_ROW_HI or COL_ROW))
+    end
     surface.DrawRect(0, 0, w, h)
 
     local pad = math.Round(6 * scale)
     local areaH = h - labelH
-    if not DrawThumb(self, def, skin, pad, pad, w - pad * 2, areaH - pad, self.strip and self.strip:Clip()) then
+    if not DrawThumb(self, def, skin, pad, pad, w - pad * 2, areaH - pad, st.strip:Clip()) then
         if empty then
-            DrawPlus(w * 0.5, areaH * 0.5 + pad * 0.5, math.Round(22 * scale), COL_DIM)
+            DrawPlus(w * 0.5, areaH * 0.5 + pad * 0.5, math.Round(22 * scale), state == "back" and COL_TEXT or COL_DIM)
         elseif def then
             DrawWrapped(string.upper(def.Name or ""), "SandAtt_Small", w * 0.5, areaH * 0.5 + pad * 0.5, w - pad * 2,
-                blocked and COL_OFF or COL_DIM, 1, 3)
+                state == "blocked" and COL_OFF or COL_DIM, 1, 3)
         end
     end
 
-    local spacing = math.Round(2 * scale)
-    local text = Truncate(label, "SandAtt_Small", spacing, w - pad * 2)
-    DrawSpaced(text, "SandAtt_Small", pad, h - labelH + (labelH - draw.GetFontHeight("SandAtt_Small")) * 0.5,
-        blocked and COL_OFF or (on and COL_TEXT or COL_DIM), spacing)
-
-    if on then
-        surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
-        surface.DrawRect(0, h - math.Round(3 * scale), w, math.Round(3 * scale))
-    end
+    local spacing = math.Round(3 * scale)
+    local text = Truncate(label, "SandAtt_Item", spacing, w - pad * 2)
+    local bright = state == "on" or state == "back"
+    DrawSpaced(text, "SandAtt_Item", pad, h - labelH + (labelH - draw.GetFontHeight("SandAtt_Item")) * 0.5,
+        state == "blocked" and COL_OFF or (bright and COL_TEXT or COL_DIM), spacing)
 end
 
 local function SelectSlot(st, slotName)
+    if not st.selected then st.slotOffset = st.strip.offset end
     st.selected = st.selected ~= slotName and slotName or nil
-    st.RebuildOptions()
+    st.RebuildStrip()
     SandSwep.UISound("ui_navigate")
 end
 
-local function AddSlotTile(st, slotName)
+local function AddSlotTile(st, slotName, back)
     local wep, slot = st.wep, st.slots[slotName]
     local tile = vgui.Create("DButton")
     tile:SetText("")
     tile:SetWide(st.tileW)
     tile:SetTooltip(slot.Name or slotName)
-    tile.strip = st.slotStrip
     tile.Paint = function(self, w, h)
         local id, def = Fitted(wep, slotName)
-        TilePaint(st, self, w, h, def, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), st.selected == slotName, false, not id)
+        TilePaint(st, self, w, h, def, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), back and "back" or (id and "on"), not id)
 
-        if id then
+        if id and not back then
             local dot = math.Round(5 * st.scale)
             surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
             surface.DrawRect(w - dot - math.Round(4 * st.scale), math.Round(4 * st.scale), dot, dot)
         end
     end
     tile.DoClick = function() SelectSlot(st, slotName) end
-    st.slotStrip:AddItem(tile)
+    st.strip:AddItem(tile)
 end
 
 local function AddSkinSwatches(st, tile, slotName, id, def)
     local skins = def.Skins
-    if not skins or #skins < 2 then return end
+    if not skins or #skins < 2 then return {} end
 
-    local size, gap = math.Round(14 * st.scale), math.Round(3 * st.scale)
+    local size = math.Round(16 * st.scale)
+    local list = {}
     for i, skin in ipairs(skins) do
         local swatch = vgui.Create("DButton", tile)
         swatch:SetText("")
@@ -269,8 +270,12 @@ local function AddSkinSwatches(st, tile, slotName, id, def)
         swatch.Paint = function(self, w, h)
             if st.wep:GetSlotAttachment(slotName) ~= id then return end
 
-            surface.SetDrawColor(skin.Color or color_white)
+            surface.SetDrawColor(self:IsHovered() and COL_ROW_HI or COL_ROW)
             surface.DrawRect(0, 0, w, h)
+            local inset = math.Round(w * 0.22)
+            surface.SetDrawColor(skin.Color or color_white)
+            surface.DrawRect(inset, inset, w - inset * 2, h - inset * 2)
+
             if SlotSkin(st.wep, slotName) == i - 1 then
                 surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
                 surface.DrawOutlinedRect(0, 0, w, h, math.max(1, math.Round(2 * st.scale)))
@@ -281,26 +286,22 @@ local function AddSkinSwatches(st, tile, slotName, id, def)
             RunConsoleCommand("sandswep_attachskin", slotName, tostring(i - 1))
             SandSwep.UISound("ui_select")
         end
+        list[i] = swatch
     end
 
-    tile.PerformLayout = function(self, w)
-        for k, child in ipairs(self:GetChildren()) do
-            child:SetPos(w - (size + gap) * (#skins - k + 1), gap)
-        end
-    end
+    return list
 end
 
 local function AddOptionTile(st, slotName, id)
-    local wep, slot, frame = st.wep, st.slots[slotName], st.frame
-    local def = id and SandSwep.Attachments[id]
+    local wep, frame = st.wep, st.frame
+    local def = SandSwep.Attachments[id]
 
     local tile = vgui.Create("DButton")
     tile:SetText("")
     tile:SetWide(st.tileW)
-    tile.strip = st.optStrip
 
     local function Blocked()
-        if not id or not wep.GetAttachBlock or wep:GetSlotAttachment(slotName) == id then return nil end
+        if not wep.GetAttachBlock or wep:GetSlotAttachment(slotName) == id then return nil end
         return wep:GetAttachBlock(slotName, id)
     end
 
@@ -311,20 +312,13 @@ local function AddOptionTile(st, slotName, id)
         local reason = Blocked()
         if reason ~= self.blockReason then
             self.blockReason = reason
-            self:SetTooltip(reason or (def and def.Name) or false)
+            self:SetTooltip(reason or def.Name or false)
         end
     end
     tile.Paint = function(self, w, h)
-        local cur = wep:GetSlotAttachment(slotName)
-        local on = id and cur == id or (not id and not cur)
-        local label = def and string.upper(def.Name or id) or NoneName(slot)
-        TilePaint(st, self, w, h, def, on and SlotSkin(wep, slotName) or 0, label, on, self.blockReason ~= nil, false)
-
-        if not id then
-            local size = math.Round(30 * st.scale)
-            local areaH = h - math.Round(22 * st.scale)
-            SandSwep.UI.Icon(SandSwep.UI.MAT_CROSS, (w - size) * 0.5, (areaH - size) * 0.5, size, size, COL_DIM)
-        end
+        local on = wep:GetSlotAttachment(slotName) == id
+        local state = on and "on" or (self.blockReason and "blocked")
+        TilePaint(st, self, w, h, def, on and SlotSkin(wep, slotName) or 0, string.upper(def.Name or id), state, false)
     end
     tile.DoClick = function()
         if Blocked() then
@@ -332,20 +326,38 @@ local function AddOptionTile(st, slotName, id)
             return
         end
 
-        local cur = wep:GetSlotAttachment(slotName)
-        if not id or cur == id then
-            if not cur then return end
-            RunConsoleCommand("sandswep_attach", slotName, "none")
-            SandSwep.UISound("ui_remove")
-            return
-        end
-
-        RunConsoleCommand("sandswep_attach", slotName, id)
-        SandSwep.UISound("ui_attach")
+        local fitted = wep:GetSlotAttachment(slotName) == id
+        RunConsoleCommand("sandswep_attach", slotName, fitted and "none" or id)
+        SandSwep.UISound(fitted and "ui_remove" or "ui_attach")
     end
 
-    if def then AddSkinSwatches(st, tile, slotName, id, def) end
-    st.optStrip:AddItem(tile)
+    local size = math.Round(22 * st.scale)
+    local remove = vgui.Create("DButton", tile)
+    remove:SetText("")
+    remove:SetSize(size, size)
+    remove.Paint = function(self, w, h)
+        if wep:GetSlotAttachment(slotName) ~= id then return end
+
+        surface.SetDrawColor(self:IsHovered() and Color(225, 70, 52) or COL_RED)
+        surface.DrawRect(0, 0, w, h)
+        Internal.CrossIcon(w, h, COL_TEXT)
+    end
+    remove.DoClick = function()
+        if wep:GetSlotAttachment(slotName) ~= id then return end
+        RunConsoleCommand("sandswep_attach", slotName, "none")
+        SandSwep.UISound("ui_remove")
+    end
+
+    local swatches = AddSkinSwatches(st, tile, slotName, id, def)
+    tile.PerformLayout = function(self, w)
+        local gap = math.Round(4 * st.scale)
+        remove:SetPos(gap, gap)
+        for i, swatch in ipairs(swatches) do
+            swatch:SetPos(w - (swatch:GetWide() + gap) * (#swatches - i + 1), gap)
+        end
+    end
+
+    st.strip:AddItem(tile)
 end
 
 local function AddHotspot(st, slotName)
@@ -416,10 +428,7 @@ local function SolveBarLayout(st)
             for _, id in ipairs(BUTTON_ORDER) do Leaf({ id = id, w = math.Round(120 * scale), h = st.btnH }) end
         L.Close()
         Leaf({ id = "gun", w = L.Grow(), h = L.Grow() })
-        if st.selected then
-            Leaf({ id = "opthead", w = L.Grow(), h = math.Round(30 * scale) })
-            Leaf({ id = "opts", w = L.Grow(), h = st.tileH })
-        end
+        if st.selected then Leaf({ id = "opthead", w = L.Grow(), h = math.Round(30 * scale) }) end
         Leaf({ id = "slots", w = L.Grow(), h = st.tileH })
     L.Close()
     L.End()
@@ -428,13 +437,8 @@ local function SolveBarLayout(st)
     StoreRect(rects, "gun")
     StoreRect(rects, "slots")
     for id, btn in pairs(st.buttons) do Place(btn, id) end
-    Place(st.slotStrip, "slots")
-
-    st.optStrip:SetVisible(st.selected ~= nil)
-    if st.selected then
-        StoreRect(rects, "opthead")
-        Place(st.optStrip, "opts")
-    end
+    Place(st.strip, "slots")
+    if st.selected then StoreRect(rects, "opthead") end
 
     local side = rects.side or {}
     side.x, side.y = math.Round(w * 0.635), rects.top.y + rects.top.h + gap
@@ -484,9 +488,8 @@ function Internal.BuildBarMenu(st)
     st.spotSize = math.Round(26 * scale)
     st.spots = {}
 
-    local gap = math.Round(4 * scale)
-    st.slotStrip = Strip(frame, gap, st.tileW)
-    st.optStrip = Strip(frame, gap, st.tileW)
+    st.strip = Strip(frame, math.Round(4 * scale), st.tileW)
+    st.slotOffset = 0
 
     st.buttons = {
         presets = MenuButton(scale, frame, "PRESETS", function() Internal.OpenPresets(st) end, function() return IsValid(st.presetPanel) end),
@@ -500,18 +503,23 @@ function Internal.BuildBarMenu(st)
         end),
     }
 
-    st.RebuildOptions = function()
-        st.optStrip:ClearItems()
-        st.optStrip.offset = 0
+    st.RebuildStrip = function(keepOffset)
+        local strip = st.strip
+        local offset = strip.offset
+        strip:ClearItems()
 
         local slot = st.selected and st.slots[st.selected]
-        if not slot then return end
-
-        AddOptionTile(st, st.selected, nil)
-        for _, id in ipairs(slot.Attachments or {}) do
-            if SandSwep.Attachments[id] then AddOptionTile(st, st.selected, id) end
+        if slot then
+            AddSlotTile(st, st.selected, true)
+            for _, id in ipairs(slot.Attachments or {}) do
+                if SandSwep.Attachments[id] then AddOptionTile(st, st.selected, id) end
+            end
+            strip.offset = keepOffset and offset or 0
+        else
+            for _, slotName in ipairs(st.slotList) do AddSlotTile(st, slotName) end
+            strip.offset = keepOffset and offset or st.slotOffset
         end
-        st.optStrip:InvalidateLayout(true)
+        strip:InvalidateLayout(true)
     end
 
     local function Rebuild()
@@ -523,11 +531,7 @@ function Internal.BuildBarMenu(st)
         for _, slotName in ipairs(st.slotList) do keep[slotName] = true end
         if st.selected and not keep[st.selected] then st.selected = nil end
 
-        local offset = st.slotStrip.offset
-        st.slotStrip:ClearItems()
-        for _, slotName in ipairs(st.slotList) do AddSlotTile(st, slotName) end
-        st.slotStrip.offset = offset
-        st.slotStrip:InvalidateLayout(true)
+        st.RebuildStrip(true)
 
         for _, spot in pairs(st.spots) do
             if IsValid(spot) then spot:Remove() end
@@ -538,11 +542,6 @@ function Internal.BuildBarMenu(st)
             AddHotspot(st, slotName)
             frame.anchorSlots[slotName] = st.slots[slotName]
         end
-
-        local optOffset = st.optStrip.offset
-        st.RebuildOptions()
-        st.optStrip.offset = optOffset
-        st.optStrip:InvalidateLayout(true)
 
         frame.lastKey = wep:GetAttData() .. "|" .. (wep.GetAttSkins and wep:GetAttSkins() or "")
     end

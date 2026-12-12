@@ -292,6 +292,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:Button("Scope image preview", "sandswep_pipdebug")
         panel:Button("Test casing", "sandswep_testshell")
         panel:CheckBox("Freeze viewmodel", "cl_sandswep_debug_freezevm")
+        Combo(panel, "Customization menu", "cl_sandswep_debug_menu", { {"Weapon's own", "0"}, {"Classic", "1"}, {"Bar", "2"} })
         SequenceStepper(panel)
         if HasNVG() then
             Combo(panel, "NV scope debug stage", "cl_sandswep_nvscope_stage", {

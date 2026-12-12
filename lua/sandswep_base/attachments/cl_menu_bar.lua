@@ -101,14 +101,14 @@ local function FitMask(ent, center, ang, dist, step)
     return fit, math.max(r1 - r0, 0.1), math.max(u1 - u0, 0.1), string.format("%d,%d-%d,%d", x0, y0, x1, y1), touch
 end
 
-local function BoundsFit(ent, root)
+local function BoundsFit(ent)
     local mins, maxs = ent:GetModelRenderBounds()
     local size = math.max((maxs - mins):Length(), 0.5)
 
-    return root:GetTranslation(), size, size * 0.5
+    return ent:LocalToWorld((mins + maxs) * 0.5), size, size * 0.5
 end
 
-local function Measure(st, ent, root, ang, name)
+local function Measure(st, ent, ang, name)
     local preview = st.preview
     local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
     local center = preview.center or vector_origin
@@ -123,7 +123,7 @@ local function Measure(st, ent, root, ang, name)
     end
     if not fit then
         local why = sw
-        fit, sw, sh = BoundsFit(ent, root)
+        fit, sw, sh = BoundsFit(ent)
         measureLog[name] = string.format("bounds fallback (%s): %.1f x %.1f", why, sw, sh)
         return fit, sw, sh
     end
@@ -152,36 +152,38 @@ concommand.Add("sandswep_iconinfo", function()
     for name, line in SortedPairs(measureLog) do print("[sandswep icon] " .. name .. ": " .. line) end
 end)
 
-local function RootMatrix(ent)
-    local m = ent:GetBoneMatrix(0)
-    if m then return m end
-
-    m = Matrix()
-    m:SetTranslation(ent:GetPos())
-    m:SetAngles(ent:GetAngles())
-    return m
-end
-
 local THUMB_WARMUP = 2
 
-local function MountThumb(st, thumb)
+local function PlaceThumb(st, thumb)
     local ent, wep, gun = thumb.ent, st.wep, st.preview.gun
     if not IsValid(gun) then return end
 
+    gun:SetupBones()
     local offset = wep.GetAttachmentOffset and wep:GetAttachmentOffset(thumb.slot, thumb.id, thumb.def)
-    local framePos, frameAng = offset and SandSwep.OffsetFrame(gun, offset)
-    if framePos then
+    if offset then
+        local framePos, frameAng = SandSwep.OffsetFrame(gun, offset)
+        if not framePos then return end
+
         local pos, ang = LocalToWorld(offset.Pos or vector_origin, offset.Ang or angle_zero, framePos, frameAng)
-        ent:SetParent(nil)
         ent:SetPos(pos)
         ent:SetAngles(ang)
-    elseif not offset then
-        ent:SetParent(gun)
-        ent:AddEffects(EF_BONEMERGE)
+        return
+    end
+
+    ent:SetupBones()
+    for bone = 0, ent:GetBoneCount() - 1 do
+        local gunBone = gun:LookupBone(ent:GetBoneName(bone) or "")
+        local own, target = ent:GetBoneMatrix(bone), gunBone and gun:GetBoneMatrix(gunBone)
+        if own and target and target:GetScale():LengthSqr() > 0.5 then
+            local pose = target * own:GetInverse()
+            ent:SetPos(pose:GetTranslation())
+            ent:SetAngles(pose:GetAngles())
+            return
+        end
     end
 end
 
-local function SpawnThumb(st, slotName, id, def)
+local function SpawnThumb(slotName, id, def)
     local ent = ClientsideModel(def.Model, RENDERGROUP_OPAQUE)
     if not IsValid(ent) then return false end
 
@@ -190,39 +192,23 @@ local function SpawnThumb(st, slotName, id, def)
     ent:SetAngles(angle_zero)
     if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
 
-    local thumb = { ent = ent, born = FrameNumber(), slot = slotName, id = id, def = def }
-    MountThumb(st, thumb)
-
-    return thumb
-end
-
-local function RemountThumbs(st)
-    for _, thumb in pairs(thumbs) do
-        if thumb and IsValid(thumb.ent) then
-            MountThumb(st, thumb)
-            thumb.stale = FrameNumber()
-        end
-    end
+    return { ent = ent, born = FrameNumber(), slot = slotName, id = id, def = def }
 end
 
 local function FinishThumb(st, thumb, key)
     local preview, ent = st.preview, thumb.ent
-    if IsValid(preview.gun) then preview.gun:SetupBones() end
     ent:SetupBones()
-
-    local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
-    local camAng = camFwd:Angle()
-    local root = RootMatrix(ent)
 
     local geoKey = st.wep:GetClass() .. "|" .. key
     local geo = geometry[geoKey]
     if not geo then
-        local center, sw, sh = Measure(st, ent, root, camAng, geoKey)
-        geo = { local_center = root:GetInverseTR() * center, sw = sw, sh = sh }
+        local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
+        local center, sw, sh = Measure(st, ent, camFwd:Angle(), geoKey)
+        geo = { center = ent:WorldToLocal(center), sw = sw, sh = sh }
         geometry[geoKey] = geo
     end
 
-    thumb.geo, thumb.center = geo, root * geo.local_center
+    thumb.center = ent:LocalToWorld(geo.center)
     thumb.sw, thumb.sh, thumb.depth = geo.sw, geo.sh, 0
     thumb.ready = true
 end
@@ -234,17 +220,24 @@ local function ThumbFor(st, slotName, id)
     if thumb and thumb.ready then return thumb end
 
     local frame = FrameNumber()
-    if st.thumbFrame == frame then return end
-
     if not thumb then
+        if st.thumbFrame == frame then return end
+
         local def = SandSwep.Attachments[id]
         st.thumbFrame = frame
-        thumbs[key] = def and def.Model and SpawnThumb(st, slotName, id, def) or false
+        thumbs[key] = def and def.Model and SpawnThumb(slotName, id, def) or false
         return
     end
 
     if frame - thumb.born < THUMB_WARMUP then return end
 
+    if not thumb.placed then
+        PlaceThumb(st, thumb)
+        thumb.placed, thumb.born = true, frame
+        return
+    end
+
+    if st.thumbFrame == frame then return end
     st.thumbFrame = frame
     FinishThumb(st, thumb, key)
 
@@ -268,12 +261,6 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     local ent = thumb.ent
     local camFwd = (st.preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
     local ang = camFwd:Angle()
-    if thumb.stale and FrameNumber() - thumb.stale >= THUMB_WARMUP then
-        if IsValid(st.preview.gun) then st.preview.gun:SetupBones() end
-        ent:SetupBones()
-        thumb.center = RootMatrix(ent) * thumb.geo.local_center
-        thumb.stale = nil
-    end
     if sx < 0 or sy < 0 or sx + w > ScrW() or sy + h > ScrH() then return true end
     if clip and (sx + w <= clip.x or sx >= clip.x + clip.w) then return true end
     local tanH, tanV = ViewTans(w, math.max(h, 1))
@@ -722,7 +709,6 @@ function Internal.BuildBarMenu(st)
 
     local function Rebuild()
         Internal.BuildPreview(preview, wep)
-        RemountThumbs(st)
         st.slots = wep:GetAttachmentSlots()
         st.slotList = SlotList(wep)
 

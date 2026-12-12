@@ -36,58 +36,82 @@ local function MeshBounds(ent, model)
     return mins, maxs
 end
 
-local function Extent(dir, size)
-    return math.abs(dir.x) * size.x + math.abs(dir.y) * size.y + math.abs(dir.z) * size.z
-end
+local function ThumbFor(st, slotName, id)
+    local key = slotName .. "|" .. id
+    local thumb = thumbs[key]
+    if thumb ~= nil then return thumb or nil end
 
-local function FrameThumb(ent, model)
-    local mins, maxs = MeshBounds(ent, model)
-    local size = maxs - mins
-
-    local view, up
-    if size.z <= size.x and size.z <= size.y then
-        view, up = Vector(0, 0, 1), size.x >= size.y and Vector(0, 1, 0) or Vector(1, 0, 0)
-    elseif size.y <= size.x then
-        view, up = Vector(0, -1, 0), Vector(0, 0, 1)
-    else
-        view, up = Vector(1, 0, 0), Vector(0, 0, 1)
+    local def = SandSwep.Attachments[id]
+    local ent = def and def.Model and ClientsideModel(def.Model, RENDERGROUP_OPAQUE)
+    if not IsValid(ent) then
+        thumbs[key] = false
+        return
     end
-
-    local ang = (view * -1):AngleEx(up)
-    return {
-        center = (mins + maxs) * 0.5, view = view, ang = ang,
-        sw = math.max(Extent(ang:Right(), size), 0.1), sh = math.max(Extent(up, size), 0.1), depth = Extent(view, size),
-    }
-end
-
-local function ThumbFor(model)
-    local thumb = thumbs[model]
-    if thumb then return thumb end
-
-    local ent = ClientsideModel(model, RENDERGROUP_OPAQUE)
-    if not IsValid(ent) then return end
 
     ent:SetNoDraw(true)
     ent:SetPos(vector_origin)
     ent:SetAngles(angle_zero)
-    thumb = FrameThumb(ent, model)
-    thumb.ent = ent
-    thumbs[model] = thumb
+    ent:SetupBones()
+    local mins, maxs = MeshBounds(ent, def.Model)
+    local bind = ent:GetBoneMatrix(0)
+
+    local preview, wep = st.preview, st.wep
+    local gun = preview.gun
+    if IsValid(gun) then
+        if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
+        local offset = wep.GetAttachmentOffset and wep:GetAttachmentOffset(slotName, id, def)
+        local framePos, frameAng = offset and SandSwep.OffsetFrame(gun, offset)
+        if framePos then
+            local pos, ang = LocalToWorld(offset.Pos or vector_origin, offset.Ang or angle_zero, framePos, frameAng)
+            ent:SetPos(pos)
+            ent:SetAngles(ang)
+        elseif not offset then
+            ent:SetParent(gun)
+            ent:AddEffects(EF_BONEMERGE)
+        end
+        gun:SetupBones()
+        ent:SetupBones()
+    end
+
+    local placed = ent:GetBoneMatrix(0)
+    local toWorld = (bind and placed) and placed * bind:GetInverseTR() or Matrix()
+
+    local up = Vector(0, 0, 1)
+    local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(up)
+    local camAng = camFwd:Angle()
+    local right, camUp = camAng:Right(), camAng:Up()
+
+    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+    for i = 0, 7 do
+        local corner = Vector(bit.band(i, 1) > 0 and maxs.x or mins.x, bit.band(i, 2) > 0 and maxs.y or mins.y, bit.band(i, 4) > 0 and maxs.z or mins.z)
+        local p = toWorld * corner
+        local r, u, f = p:Dot(right), p:Dot(camUp), p:Dot(camFwd)
+        lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
+        lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
+        lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
+    end
+
+    thumb = {
+        ent = ent, ang = camAng, view = camFwd * -1,
+        center = right * ((lo[1] + hi[1]) * 0.5) + camUp * ((lo[2] + hi[2]) * 0.5) + camFwd * ((lo[3] + hi[3]) * 0.5),
+        sw = math.max(hi[1] - lo[1], 0.1), sh = math.max(hi[2] - lo[2], 0.1), depth = hi[3] - lo[3],
+    }
+    thumbs[key] = thumb
 
     return thumb
 end
 
 local function ClearThumbs()
-    for model, thumb in pairs(thumbs) do
-        if IsValid(thumb.ent) then thumb.ent:Remove() end
-        thumbs[model] = nil
+    for key, thumb in pairs(thumbs) do
+        if thumb and IsValid(thumb.ent) then thumb.ent:Remove() end
+        thumbs[key] = nil
     end
 end
 
-local function DrawThumb(pnl, def, skin, x, y, w, h, clip)
-    if not def or not def.Model then return false end
+local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
+    if not id then return false end
 
-    local thumb = ThumbFor(def.Model)
+    local thumb = ThumbFor(st, slotName, id)
     if not thumb then return false end
 
     local sx, sy = pnl:LocalToScreen(x, y)
@@ -227,7 +251,8 @@ local function NoneName(slot)
     return string.upper(slot.NoneName or (fallback and fallback.Name) or "None")
 end
 
-local function TilePaint(st, self, w, h, def, skin, label, state, empty)
+local function TilePaint(st, self, w, h, slotName, id, skin, label, state, empty)
+    local def = id and SandSwep.Attachments[id]
     local scale = st.scale
     local labelH = math.Round(24 * scale)
     local hovered = self:IsHovered()
@@ -241,7 +266,7 @@ local function TilePaint(st, self, w, h, def, skin, label, state, empty)
 
     local pad = math.Round(6 * scale)
     local areaH = h - labelH
-    if not DrawThumb(self, def, skin, pad, pad, w - pad * 2, areaH - pad, st.strip:Clip()) then
+    if not DrawThumb(st, self, slotName, id, skin, pad, pad, w - pad * 2, areaH - pad, st.strip:Clip()) then
         if empty then
             DrawPlus(w * 0.5, areaH * 0.5 + pad * 0.5, math.Round(22 * scale), COL_DIM)
         elseif def then
@@ -282,8 +307,8 @@ local function AddSlotTile(st, slotName)
     tile:SetWide(st.tileW)
     tile:SetTooltip(slot.Name or slotName)
     tile.Paint = function(self, w, h)
-        local id, def = Fitted(wep, slotName)
-        TilePaint(st, self, w, h, def, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), id and "on", not id)
+        local id = wep:GetSlotAttachment(slotName)
+        TilePaint(st, self, w, h, slotName, id, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), id and "on", not id)
     end
     tile.DoClick = function() SelectSlot(st, slotName) end
     tile.DoRightClick = function() ClearSlot(st, slotName) end
@@ -295,7 +320,7 @@ local function AddBackTile(st)
     tile:SetText("")
     tile:SetWide(st.tileW)
     tile.Paint = function(self, w, h)
-        TilePaint(st, self, w, h, nil, 0, "BACK", nil, false)
+        TilePaint(st, self, w, h, nil, nil, 0, "BACK", nil, false)
 
         local scale = st.scale
         local size = math.Round(14 * scale)
@@ -371,7 +396,7 @@ local function AddOptionTile(st, slotName, id)
     tile.Paint = function(self, w, h)
         local on = wep:GetSlotAttachment(slotName) == id
         local state = on and "on" or (self.blockReason and "blocked")
-        TilePaint(st, self, w, h, def, on and SlotSkin(wep, slotName) or 0, string.upper(def.Name or id), state, false)
+        TilePaint(st, self, w, h, slotName, id, on and SlotSkin(wep, slotName) or 0, string.upper(def.Name or id), state, false)
     end
     tile.DoClick = function()
         if Blocked() then
@@ -432,7 +457,7 @@ local function AddHotspot(st, slotName)
         end
 
         local inset = math.Round(2 * st.scale)
-        if not (id and DrawThumb(self, def, SlotSkin(wep, slotName), inset, inset, w - inset * 2, h - inset * 2)) then
+        if not DrawThumb(st, self, slotName, id, SlotSkin(wep, slotName), inset, inset, w - inset * 2, h - inset * 2) then
             DrawPlus(w * 0.5, h * 0.5, w * 0.45, id and COL_TEXT or COL_DIM)
         end
 
@@ -581,6 +606,7 @@ function Internal.BuildBarMenu(st)
     end
 
     local function Rebuild()
+        ClearThumbs()
         Internal.BuildPreview(preview, wep)
         st.slots = wep:GetAttachmentSlots()
         st.slotList = SlotList(wep)

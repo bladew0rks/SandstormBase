@@ -18,7 +18,26 @@ local MEASURE_W, MEASURE_H = 128, 64
 local MEASURE_FILL = 0.8
 local MEASURE_LOOSE = 0.45
 local THUMB_MARGIN = 1.08
+local GEO_FILE, GEO_VERSION = "sandswep_icon_geometry.json", 1
+local MEASURE_GAP = 0.05
 local geometry = {}
+local geometryDirty, lastMeasure = false, 0
+
+do
+    local stored = util.JSONToTable(file.Read(GEO_FILE, "DATA") or "")
+    if stored and stored.version == GEO_VERSION and istable(stored.items) then geometry = stored.items end
+end
+
+local function SaveGeometry()
+    if not geometryDirty then return end
+    geometryDirty = false
+
+    local items = {}
+    for key, geo in pairs(geometry) do
+        if not geo.fallback then items[key] = geo end
+    end
+    file.Write(GEO_FILE, util.TableToJSON({ version = GEO_VERSION, items = items }))
+end
 local measureRT
 
 local function ViewTans(w, h)
@@ -245,17 +264,25 @@ local function FinishThumb(st, thumb, key)
     ent:SetupBones()
 
     local geoKey = st.wep:GetClass() .. "|" .. key
+    local model = thumb.def.Model
     local geo = geometry[geoKey]
-    if not geo then
+    if not geo or geo.model ~= model then
+        if SysTime() - lastMeasure < MEASURE_GAP then return end
+
         local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
         local camAng = camFwd:Angle()
-        local center, sw, sh = MeshFit(ent, thumb.def.Model, camAng, geoKey)
-        if not center then center, sw, sh = Measure(st, ent, camAng, geoKey) end
-        geo = { center = ent:WorldToLocal(center), sw = sw, sh = sh }
+        local center, sw, sh = MeshFit(ent, model, camAng, geoKey)
+        local fallback = not center
+        if fallback then center, sw, sh = Measure(st, ent, camAng, geoKey) end
+
+        local pos = ent:WorldToLocal(center)
+        geo = { model = model, x = pos.x, y = pos.y, z = pos.z, sw = sw, sh = sh, fallback = fallback or nil }
         geometry[geoKey] = geo
+        geometryDirty = not fallback or geometryDirty
+        lastMeasure = SysTime()
     end
 
-    thumb.center = ent:LocalToWorld(geo.center)
+    thumb.center = ent:LocalToWorld(Vector(geo.x, geo.y, geo.z))
     thumb.sw, thumb.sh, thumb.depth = geo.sw, geo.sh, 0
     thumb.ready = true
 end
@@ -288,7 +315,7 @@ local function ThumbFor(st, slotName, id)
     st.thumbFrame = frame
     FinishThumb(st, thumb, key)
 
-    return thumb
+    return thumb.ready and thumb or nil
 end
 
 local function ClearThumbs()
@@ -773,6 +800,7 @@ function Internal.BuildBarMenu(st)
     local barRemove = frame.OnRemove
     frame.OnRemove = function(self)
         ClearThumbs()
+        SaveGeometry()
         if barRemove then barRemove(self) end
     end
 

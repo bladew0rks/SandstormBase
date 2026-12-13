@@ -128,6 +128,7 @@ function SWEP:UpdateVMAttachmentModels(vm)
         list[#list + 1] = ent
     end
 
+    local children = {}
     for slotName, id, def in self:IterAttachments() do
         local ent = def.Model and ClientsideModel(def.Model, RENDERGROUP_VIEWMODEL)
         if not IsValid(ent) then continue end
@@ -138,8 +139,12 @@ function SWEP:UpdateVMAttachmentModels(vm)
         ent.SandSwepOffset = self:GetAttachmentOffset(slotName, id, def)
         ent:SetSkin(self:GetAttachmentSkin(slotName, def))
         SandSwep.ApplyAttScale(ent, def)
+        SandSwep.ApplyAttFold(self, ent, def)
 
-        if not ent.SandSwepOffset then
+        local parentSlot = slots[slotName] and slots[slotName].Parent
+        if parentSlot and not ent.SandSwepOffset then
+            children[#children + 1] = { ent, parentSlot }
+        elseif not ent.SandSwepOffset then
             ent:SetPos(vm:GetPos())
             ent:SetAngles(vm:GetAngles())
             ent:SetParent(vm)
@@ -148,6 +153,18 @@ function SWEP:UpdateVMAttachmentModels(vm)
 
         self._vmAttEnts[slotName] = ent
         list[#list + 1] = ent
+    end
+
+    for _, pair in ipairs(children) do
+        local ent, parent = pair[1], self._vmAttEnts[pair[2]]
+        if IsValid(parent) then
+            ent:SetPos(parent:GetPos())
+            ent:SetAngles(parent:GetAngles())
+            ent:SetParent(parent)
+            ent:AddEffects(EF_BONEMERGE)
+        else
+            ent:SetNoDraw(true)
+        end
     end
 
     self._vmAttKey = {

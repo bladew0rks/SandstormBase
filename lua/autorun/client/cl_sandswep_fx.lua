@@ -134,11 +134,11 @@ end
 
 local function MuzzleDef(wep)
     for _, _, def in wep:IterAttachments() do
-        if def.Slot == "muzzle" then return def end
+        if def.Slot == "muzzle" or def.MuzzlePoint then return def end
     end
 end
 
-local function DeviceModel(wep, fp)
+local function DeviceModel(wep, fp, ref)
     local models
     if fp then
         models = wep._vmAttEnts
@@ -147,10 +147,19 @@ local function DeviceModel(wep, fp)
         models = state and state.attEnts
     end
 
+    local best, bestReach
     for _, ent in pairs(models or {}) do
         local def = IsValid(ent) and (ent.SandSwepDef or ent.SandTPIK_Def)
-        if def and def.Slot == "muzzle" then return ent end
+        if def and (def.Slot == "muzzle" or def.MuzzlePoint) then
+            if not ref then return ent end
+
+            local id = ent:LookupAttachment("muzzle")
+            local att = id and id > 0 and ent:GetAttachment(id)
+            local reach = att and (att.Pos - ref.Pos):Dot(ref.Ang:Forward())
+            if reach and (not bestReach or reach > bestReach) then best, bestReach = ent, reach end
+        end
     end
+    return best
 end
 
 local function GunModel(wep, fp)
@@ -175,7 +184,10 @@ local function MuzzlePoint(wep, fp)
     local def = MuzzleDef(wep)
 
     if def and def.Model then
-        local device = DeviceModel(wep, fp)
+        local gunEnt = GunModel(wep, fp)
+        local refId = IsValid(gunEnt) and gunEnt:LookupAttachment("muzzle")
+        local ref = refId and refId > 0 and gunEnt:GetAttachment(refId) or nil
+        local device = DeviceModel(wep, fp, ref)
         local id = Attachment(device, "muzzle")
         if id then return device, id end
     end

@@ -20,7 +20,7 @@ local function CollectSlotEntries(wep, slots)
     local entries, byGroup = {}, {}
     for _, slotName in ipairs(names) do
         local slot = slots[slotName]
-        if slot.Hidden or (slot.RequiresSlot and not wep:GetSlotAttachment(slot.RequiresSlot)) then continue end
+        if not wep:SlotAvailable(slotName) then continue end
 
         if slot.Group then
             local entry = byGroup[slot.Group]

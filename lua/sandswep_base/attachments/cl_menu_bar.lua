@@ -465,7 +465,7 @@ end
 local function SlotList(wep)
     local slots, list = wep:GetAttachmentSlots(), {}
     for name, slot in pairs(slots) do
-        if not slot.Hidden and not (slot.RequiresSlot and not wep:GetSlotAttachment(slot.RequiresSlot)) then
+        if wep:SlotAvailable(name) then
             list[#list + 1] = name
         end
     end

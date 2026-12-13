@@ -92,6 +92,12 @@ if CLIENT then
         if matrix then return matrix:GetTranslation(), matrix:GetAngles() end
     end
 
+    function SandSwep.ApplyAttFold(wep, ent, def)
+        if not def or not def.FoldBodygroup or not IsValid(ent) then return end
+        local id = ent:FindBodygroupByName(def.FoldBodygroup)
+        if id and id >= 0 then ent:SetBodygroup(id, wep:IsAttFolded(def) and 1 or 0) end
+    end
+
     function SandSwep.ApplyAttScale(ent, def)
         if not def or not def.Scale or def.Scale == 1 then return end
 

@@ -50,6 +50,7 @@ local function build(wep, tpik, state)
         ents[slotName .. "#mount"] = ent
     end
 
+    local children = {}
     for slotName, id, def in wep:IterAttachments() do
         local ent = def.Model and newModel(def.Model)
 
@@ -59,8 +60,12 @@ local function build(wep, tpik, state)
             ent.SandTPIK_Offset = wep:GetAttachmentOffset(slotName, id, def)
             ent:SetSkin(wep:GetAttachmentSkin(slotName, def) or 0)
             if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
+            if SandSwep.ApplyAttFold then SandSwep.ApplyAttFold(wep, ent, def) end
 
-            if not ent.SandTPIK_Offset then
+            local parentSlot = slots[slotName] and slots[slotName].Parent
+            if parentSlot and not ent.SandTPIK_Offset then
+                children[#children + 1] = { ent, parentSlot }
+            elseif not ent.SandTPIK_Offset then
                 ent:SetPos(tpik:GetPos())
                 ent:SetAngles(tpik:GetAngles())
                 ent:SetParent(tpik)
@@ -68,6 +73,16 @@ local function build(wep, tpik, state)
             end
 
             ents[slotName] = ent
+        end
+    end
+
+    for _, pair in ipairs(children) do
+        local ent, parent = pair[1], ents[pair[2]]
+        if IsValid(parent) then
+            ent:SetPos(parent:GetPos())
+            ent:SetAngles(parent:GetAngles())
+            ent:SetParent(parent)
+            ent:AddEffects(EF_BONEMERGE)
         end
     end
 

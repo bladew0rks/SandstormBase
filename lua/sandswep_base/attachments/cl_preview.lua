@@ -72,6 +72,7 @@ local function AddPreviewAttachments(preview, wep, gun)
         preview.atts[slotName .. "#mount"] = ent
     end
 
+    local children = {}
     for slotName, id, def in wep:IterAttachments() do
         if not def.Model then continue end
 
@@ -83,8 +84,12 @@ local function AddPreviewAttachments(preview, wep, gun)
         ent.SandSwepOffset = wep.GetAttachmentOffset and wep:GetAttachmentOffset(slotName, id, def)
         if wep.GetAttachmentSkin then ent:SetSkin(wep:GetAttachmentSkin(slotName, def)) end
         SandSwep.ApplyAttScale(ent, def)
+        SandSwep.ApplyAttFold(wep, ent, def)
 
-        if not ent.SandSwepOffset then
+        local parentSlot = slots[slotName] and slots[slotName].Parent
+        if parentSlot and not ent.SandSwepOffset then
+            children[#children + 1] = { ent, parentSlot, slotName }
+        elseif not ent.SandSwepOffset then
             ent:SetPos(vector_origin)
             ent:SetAngles(angle_zero)
             ent:SetParent(gun)
@@ -101,6 +106,19 @@ local function AddPreviewAttachments(preview, wep, gun)
         end
 
         preview.atts[slotName] = ent
+    end
+
+    for _, pair in ipairs(children) do
+        local ent, parent = pair[1], preview.atts[pair[2]]
+        if IsValid(parent) then
+            ent:SetPos(parent:GetPos())
+            ent:SetAngles(parent:GetAngles())
+            ent:SetParent(parent)
+            ent:AddEffects(EF_BONEMERGE)
+        else
+            preview.atts[pair[3]] = nil
+            ent:Remove()
+        end
     end
 end
 

@@ -201,6 +201,9 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
             if not IsValid(ent) then continue end
 
             if not ent.SandSwepOffset then
+                local parent = ent:GetParent()
+                if IsValid(parent) and parent ~= gun then parent:SetupBones() end
+                ent:SetupBones()
                 ent:DrawModel()
                 continue
             end

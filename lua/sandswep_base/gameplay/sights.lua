@@ -39,7 +39,8 @@ function SWEP:AttCache()
     local slots = self:GetAttachmentSlots()
     local names = {}
     for name, slot in pairs(slots) do
-        if (atts[name] or slot.Fallback) and not (slot.RequiresSlot and not atts[slot.RequiresSlot]) then
+        if (atts[name] or slot.Fallback) and not (slot.RequiresSlot and not atts[slot.RequiresSlot])
+            and self:SlotParentOK(name, atts[name] or slot.Fallback, atts) then
             names[#names + 1] = name
         end
     end
@@ -123,11 +124,47 @@ function SWEP:IterAttachments()
     return NextAtt, self:AttCache(), nil
 end
 
-function SWEP:CanAttach(slotName, id)
+function SWEP:SlotParentOK(name, id, atts)
+    local slots = self:GetAttachmentSlots()
+    local slot = slots[name]
+    local parent = slot and slot.Parent
+    if not parent then return true end
+
+    local parentSlot = slots[parent]
+    local pid = atts[parent] or (parentSlot and parentSlot.Fallback)
+    if not pid or not self:SlotParentOK(parent, pid, atts) then return false end
+    if not slot.ParentFilter then return true end
+
+    local allowed = slot.ParentFilter[pid]
+    if not allowed then return false end
+    return id == nil or allowed[id] == true
+end
+
+function SWEP:SlotDepth(name)
+    local slots, depth = self:GetAttachmentSlots(), 0
+    local slot = slots[name]
+    while slot and slot.Parent and depth < 16 do
+        depth = depth + 1
+        slot = slots[slot.Parent]
+    end
+    return depth
+end
+
+function SWEP:SlotAvailable(name, atts)
+    local slot = self:GetAttachmentSlots()[name]
+    if not slot or slot.Hidden then return false end
+    atts = atts or self:GetSlotAttachments()
+    if slot.RequiresSlot and not atts[slot.RequiresSlot] then return false end
+    return self:SlotParentOK(name, nil, atts)
+end
+
+function SWEP:CanAttach(slotName, id, atts)
     local slot = self:GetAttachmentSlots()[slotName]
     if not slot then return false end
     if id == nil then return true end
-    if slot.RequiresSlot and not self:GetSlotAttachment(slot.RequiresSlot) then return false end
+    atts = atts or self:GetSlotAttachments()
+    if slot.RequiresSlot and not atts[slot.RequiresSlot] then return false end
+    if not self:SlotParentOK(slotName, id, atts) then return false end
     if not (SandSwep and SandSwep.Attachments[id]) then return false end
 
     for _, allowed in ipairs(slot.Attachments or {}) do
@@ -151,6 +188,10 @@ function SWEP:GetAttachBlock(slotName, id)
     end
 end
 
+local function IsOpticSight(sight)
+    return sight and (sight.Lens or sight.PIP or sight.Optic) and true or false
+end
+
 function SWEP:SetSlotAttachment(slotName, id)
     local current = self:GetSights()[self:GetSightIndex()]
     local keepSlot, keepName = current and current.AttSlot, current and current.Name
@@ -159,7 +200,9 @@ function SWEP:SetSlotAttachment(slotName, id)
 
     atts[slotName] = id
     local parts = {}
-    for slot, att in pairs(atts) do parts[#parts + 1] = slot .. "=" .. att end
+    for slot, att in pairs(atts) do
+        if self:SlotParentOK(slot, att, atts) then parts[#parts + 1] = slot .. "=" .. att end
+    end
     table.sort(parts)
     self:SetAttData(table.concat(parts, ";"))
     hook.Run("SandSwep_AttachmentsChanged", self)
@@ -177,6 +220,9 @@ function SWEP:SetSlotAttachment(slotName, id)
             end
         end
     end
+
+    local sights = self:GetSights()
+    if IsOpticSight(sights[1]) and not IsOpticSight(sights[idx]) then idx = 1 end
 
     self:SetSightIndex(idx)
     self:ClearAction("sight")
@@ -196,10 +242,13 @@ end
 
 function SWEP:ApplyLoadout(attStr, skinStr)
     local slots = self:GetAttachmentSlots()
-    local atts = {}
+    local atts, want = {}, {}
 
     for slot, id in string.gmatch(attStr or "", "([%w_]+)=([%w_]+)") do
-        if slots[slot] and not slots[slot].Hidden and self:CanAttach(slot, id) then atts[slot] = id end
+        if slots[slot] and not slots[slot].Hidden then want[slot] = id end
+    end
+    for slot, id in pairs(want) do
+        if self:CanAttach(slot, id, want) then atts[slot] = id end
     end
     for slotName, slot in pairs(slots) do
         if slot.Hidden then atts[slotName] = self:GetSlotAttachment(slotName) end
@@ -230,10 +279,15 @@ function SWEP:ApplyLoadout(attStr, skinStr)
 end
 
 function SWEP:ApplyDefaultAttachments()
+    local names = {}
     for slotName, slot in pairs(self:GetAttachmentSlots()) do
-        if slot.Default and self:CanAttach(slotName, slot.Default) then
-            self:SetSlotAttachment(slotName, slot.Default)
-        end
+        if slot.Default then names[#names + 1] = slotName end
+    end
+    table.sort(names, function(a, b) return self:SlotDepth(a) < self:SlotDepth(b) end)
+
+    for _, slotName in ipairs(names) do
+        local slot = self:GetAttachmentSlots()[slotName]
+        if self:CanAttach(slotName, slot.Default) then self:SetSlotAttachment(slotName, slot.Default) end
     end
 end
 
@@ -611,13 +665,22 @@ local function LensAlignedPos(pos, sight, slot, family)
     return Vector(pos.x, pos.y, eotech.z + EOTECH_POSE_LENS_Z - lensZ)
 end
 
+function SWEP:IsAttFolded(def)
+    if not (def and def.FoldWhen) then return false end
+    local atts = self:GetSlotAttachments()
+    for _, slotName in ipairs(def.FoldWhen) do
+        if atts[slotName] then return true end
+    end
+    return false
+end
+
 function SWEP:GetSights()
     local cache = self:AttCache()
     if cache.sights then return cache.sights end
 
     local list = {}
     for slotName, id, def, slot in self:IterAttachments() do
-        if not def.Sights then continue end
+        if not def.Sights or self:IsAttFolded(def) then continue end
 
         local overrides = slot.Overrides
         local pose = def.SightPose and slot.SightPoses and slot.SightPoses[def.SightPose]
@@ -638,7 +701,10 @@ function SWEP:GetSights()
                 ownFamily = true
             end
 
-            if override and override.Pos then
+            local parentId = slot.Parent and self:GetSlotAttachments()[slot.Parent]
+            if sight.ParentPos and parentId and sight.ParentPos[parentId] then
+                entry.Pos = sight.ParentPos[parentId]
+            elseif override and override.Pos then
                 entry.Pos = override.Pos
             elseif ownPose then
                 entry.Pos = LensAlignedPos(ownPose, sight, slot, ownFamily)
@@ -664,6 +730,17 @@ function SWEP:GetSights()
     end
 
     if #list == 0 then list = self.Sights end
+
+    local ranked = {}
+    for i, sight in ipairs(list) do ranked[i] = { sight, i } end
+    table.sort(ranked, function(a, b)
+        local oa, ob = IsOpticSight(a[1]), IsOpticSight(b[1])
+        if oa ~= ob then return oa end
+        return a[2] < b[2]
+    end)
+    if list ~= self.Sights then
+        for i, pair in ipairs(ranked) do list[i] = pair[1] end
+    end
 
     cache.sights = list
     return list

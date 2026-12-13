@@ -49,11 +49,12 @@ local cvSwayInvert = CreateClientConVar("cl_sandswep_sway_invert", "0", true, fa
 
 local Smoothstep, Damp = SandSwep.Math.Smoothstep, SandSwep.Math.Damp
 
-local function ApplyPose(pos, ang, axes, offset, rot, t)
+local function ApplyPose(pos, ang, axes, offset, rot, t, tr)
     local right, fwd, up = axes[1], axes[2], axes[3]
-    ang:RotateAroundAxis(right, rot.p * t)
-    ang:RotateAroundAxis(up, rot.y * t)
-    ang:RotateAroundAxis(fwd, rot.r * t)
+    tr = tr or t
+    ang:RotateAroundAxis(right, rot.p * tr)
+    ang:RotateAroundAxis(up, rot.y * tr)
+    ang:RotateAroundAxis(fwd, rot.r * tr)
     local ox, oy, oz = offset.x * t, offset.y * t, offset.z * t
     pos:SetUnpacked(
         pos.x + right.x * ox + fwd.x * oy + up.x * oz,
@@ -273,6 +274,17 @@ function SWEP:GetWalkBob(aimT, sprintVis, animSprint)
 
     for c = 1, 6 do out[c] = out[c] * scale end
     return out
+end
+
+local function Smootherstep(x)
+    x = math.Clamp(x, 0, 1)
+    return x * x * x * (x * (x * 6 - 15) + 10)
+end
+
+function SWEP:GetSprintPoseWeights()
+    local p = self._sprintVis or 0
+    local lead = math.Clamp(self.SprintRotLead or 0, 0, 0.9)
+    return Smootherstep((p - lead) / (1 - lead)), Smootherstep(p / (1 - lead)), math.sin(math.pi * p)
 end
 
 function SWEP:GetSprintVisual()
@@ -632,12 +644,28 @@ local function SampleCurve(curve, frame, out, scale, rotScale, posScale, bounce)
     end
 end
 
-local function StepSpring(x, v, target, freq, damp, dt)
+local function StepSpring(x, v, target, freq, damp, dt, atkFreq, atkDamp, posOnly)
+    local maxF = atkFreq and math.max(freq, atkFreq) or freq
+    local steps = math.max(1, math.ceil(dt * math.max(120, maxF * 32)))
+    local h = dt / steps
+    if atkFreq then
+        atkDamp = atkDamp or damp
+        for _ = 1, steps do
+            local dx = x - target
+            local outgoing = posOnly and (v > 0 and dx >= -1e-4) or ((dx * v > 0) or (math.abs(dx) < 1e-4 and v ~= 0))
+            local f = outgoing and atkFreq or freq
+            local d = outgoing and atkDamp or damp
+            local w = f * TAU
+            local k = w * w
+            local c = 2 * d * w
+            v = v + (-k * dx - c * v) * h
+            x = x + v * h
+        end
+        return x, v
+    end
     local w = freq * TAU
     local k = w * w
     local c = 2 * damp * w
-    local steps = math.max(1, math.ceil(dt * 120))
-    local h = dt / steps
     for _ = 1, steps do
         v = v + (-k * (x - target) - c * v) * h
         x = x + v * h
@@ -677,8 +705,11 @@ local function VMKickSpring(wep, cfg, aimT)
             rec = 0,
             shotDir = 1,
             lastShot = 0,
+            plays = {},
         }
         wep._vmk = st
+    elseif not st.plays then
+        st.plays = {}
     end
 
     local clip = wep:Clip1()
@@ -692,7 +723,7 @@ local function VMKickSpring(wep, cfg, aimT)
         end
         st.lastShot = now
         st.rec = math.min(st.rec + 1, 12)
-        st.shotDir = math.random() < 0.65 and -st.shotDir or st.shotDir
+        st.shotDir = math.random() < (cfg.FlipChance or 0.65) and -st.shotDir or st.shotDir
 
         local scale = (cfg.Scale or 1)
             * wep:GetStatMult("Recoil")
@@ -713,38 +744,50 @@ local function VMKickSpring(wep, cfg, aimT)
         local latAim = Lerp(aimT, 1, cfg.AimLatScale or 0.5)
         local bump = Lerp(aimT, cfg.BumpUpHip or 0.06, cfg.BumpUp or -0.10)
 
-        local dp = pitch * rotAim * math.Rand(0.9, 1.12)
-        local dy = yaw * rotAim * latAim
-        local dr = roll * rotAim * latAim
-        local db = punch * posAim * math.Rand(0.92, 1.08)
+        local firstKick = st.rec <= 1 and (cfg.FirstShotKick or 1) or 1
+        local dp = pitch * rotAim * firstKick * math.Rand(0.9, 1.12)
+        local dy = yaw * rotAim * latAim * firstKick
+        local dr = roll * rotAim * latAim * firstKick
+        local db = punch * posAim * firstKick * math.Rand(0.92, 1.08)
 
-        st.ap[1] = math.min(st.ap[1] + dp * 0.45, 8)
-        st.av[1] = st.av[1] + dp * 9
-        st.ap[2] = math.Clamp(st.ap[2] + dy * 0.4, -4, 4)
-        st.av[2] = st.av[2] + dy * 8
-        st.ap[3] = math.Clamp(st.ap[3] + dr * 0.4, -6, 6)
-        st.av[3] = st.av[3] + dr * 9
+        local snap = cfg.Snap or 1
+        local velBoost = cfg.AttackFreq or 1
+        st.ap[1] = math.min(st.ap[1] + dp * 0.45 * snap, 8)
+        st.av[1] = st.av[1] + dp * 9 * velBoost
+        st.ap[2] = math.Clamp(st.ap[2] + dy * 0.4 * snap, -4, 4)
+        st.av[2] = st.av[2] + dy * 8 * velBoost
+        st.ap[3] = math.Clamp(st.ap[3] + dr * 0.4 * snap, -6, 6)
+        st.av[3] = st.av[3] + dr * 9 * velBoost
 
-        st.pp[1] = math.Clamp(st.pp[1] + dy * 0.08, -0.6, 0.6)
-        st.pp[2] = math.min(st.pp[2] + db * 0.55, 2.2)
-        st.pv[2] = st.pv[2] + db * 8
-        st.pp[3] = math.Clamp(st.pp[3] + dp * bump, -0.5, 0.5)
+        st.pp[1] = math.Clamp(st.pp[1] + dy * 0.08 * snap, -0.6, 0.6)
+        if snap < 1 then st.pv[1] = st.pv[1] + dy * 2.2 * (1 - snap) * velBoost end
+        st.pp[2] = math.min(st.pp[2] + db * 0.55 * snap, 2.2)
+        st.pv[2] = st.pv[2] + db * 8 * velBoost * (cfg.AttackFreq and 1.15 or 1)
+        st.pp[3] = math.Clamp(st.pp[3] + dp * bump * snap, -0.5, 0.5)
+        if snap < 1 then st.pv[3] = st.pv[3] + dp * bump * 24 * (1 - snap) * velBoost end
 
-        st.holdP = math.min(st.holdP + dp * (cfg.Hold or 0.35), cfg.HoldMax or 0.8)
-        st.holdB = math.min(st.holdB + db * (cfg.HoldBack or 0.3), cfg.HoldBackMax or 0.5)
+        local holdStart = cfg.HoldStart or 0
+        local holdW = holdStart > 0 and math.Clamp((st.rec - holdStart) * 0.5, 0, 1) or 1
+        if holdW > 0 then
+            st.holdP = math.min(st.holdP + dp * (cfg.Hold or 0.35) * holdW, cfg.HoldMax or 0.8)
+            st.holdB = math.min(st.holdB + db * (cfg.HoldBack or 0.3) * holdW, cfg.HoldBackMax or 0.5)
+        end
 
         local sub = (cfg.Subtle or 0.55) * scale * Lerp(aimT, cfg.SubtleHip or 1.35, 1)
         if sub > 0 then
             local bias = (cfg.SubtleDir or 1.4) * (1.2 - math.min(st.rec, 4.5) / 4.5)
             local rdir = RAND_DIR[math.random(#RAND_DIR)]
-            st.spp[2] = math.min(st.spp[2] + 0.22 * sub, 0.9)
-            st.spv[2] = st.spv[2] + 4.0 * sub
-            st.sap[3] = math.Clamp(st.sap[3] + (bias * 0.35 + rdir * 0.5) * sub * latAim, -5, 5)
-            st.sav[3] = st.sav[3] + rdir * 6.5 * sub * latAim
+            st.spp[2] = math.min(st.spp[2] + 0.22 * sub * snap, 0.9)
+            st.spv[2] = st.spv[2] + 4.0 * sub * (cfg.SubtleSpeed or 1)
+            if cfg.SubtlePitch then
+                st.sav[1] = st.sav[1] + cfg.SubtlePitch * sub * rotAim * 8.0 * (cfg.SubtleSpeed or 1)
+            end
+            st.sap[3] = math.Clamp(st.sap[3] + (bias * 0.35 + rdir * 0.5) * sub * latAim * snap, -5, 5)
+            st.sav[3] = st.sav[3] + (bias * 0.35 + rdir * 0.85) * 6.5 * sub * latAim * (cfg.SubtleSpeed or 1)
         end
 
         local camScale = (cfg.CamScale or 1) * scale * Lerp(aimT, 1, cfg.CamAimScale or 0.6)
-        local camFirst = st.rec == 1 and 0.85 or 1
+        local camFirst = st.rec == 1 and (cfg.FirstShotKick or 0.85) or 1
         local cp = (cfg.CamPitch or 3.5) * camScale * camFirst * math.Rand(0.88, 1.12)
         local cr = (cfg.CamRoll or 2.2) * camScale
         local cy = (cfg.CamYaw or 0.8) * camScale * st.shotDir * math.Rand(0.4, 1.1)
@@ -774,6 +817,22 @@ local function VMKickSpring(wep, cfg, aimT)
         local baseLat = baseRec * wep:GetStatMult("RecoilLateral")
         st.climbP = st.climbP - baseRec * (cfg.ClimbScale or 0.48)
         st.climbY = st.climbY + math.Rand(-baseLat, baseLat) * 0.22
+
+        local cset = cfg.Curve and SandSwep.VMRecoilCurves and SandSwep.VMRecoilCurves[cfg.Curve]
+        if cset then
+            local list = aimT > 0.5 and (cset.Aim or cset.Hip) or cset.Hip
+            local plays = st.plays
+            if #plays >= KICK_MAX_PLAYS then table.remove(plays, 1) end
+            local mirror = cfg.CurveMirror ~= false and math.random() < 0.5 and -1 or 1
+            plays[#plays + 1] = {
+                start = now,
+                curve = list[math.random(#list)],
+                scale = (cfg.CurveScale or 1) * scale * (st.rec <= 1 and (cfg.FirstShotCurve or 1) or 1),
+                mirror = mirror,
+                rot = aimT > 0.5 and (cfg.CurveAimRotScale or 1) or (cfg.CurveRotScale or 1),
+                pos = aimT > 0.5 and (cfg.CurveAimPosScale or 1) or (cfg.CurvePosScale or 1),
+            }
+        end
     end
 
     local frame = FrameNumber()
@@ -790,14 +849,17 @@ local function VMKickSpring(wep, cfg, aimT)
             local hold = math.exp(-(cfg.HoldDecay or 2.4) * dt)
             st.holdP, st.holdB = st.holdP * hold, st.holdB * hold
 
+            local ds = cfg.DampScale or 1
+            local af = cfg.AttackFreq
+            local ad = cfg.AttackDamp
             local ap, av, pp, pv = st.ap, st.av, st.pp, st.pv
-            ap[1], av[1] = StepSpring(ap[1], av[1], st.holdP * (1 - aimT), 3.0 * fm * firstF, 0.88, dt)
-            ap[2], av[2] = StepSpring(ap[2], av[2], 0, 2.8 * fm, 0.86, dt)
-            ap[3], av[3] = StepSpring(ap[3], av[3], 0, 3.4 * fm, 0.86, dt)
+            ap[1], av[1] = StepSpring(ap[1], av[1], st.holdP * (1 - aimT), 3.0 * fm * firstF, 0.88 * ds, dt, af and 3.0 * fm * firstF * af, ad and 0.88 * ad, true)
+            ap[2], av[2] = StepSpring(ap[2], av[2], 0, 2.2 * fm, 0.86 * ds, dt, af and 2.8 * fm * af, ad and 0.86 * ad)
+            ap[3], av[3] = StepSpring(ap[3], av[3], 0, 2.8 * fm, 0.86 * ds, dt, af and 3.4 * fm * af, ad and 0.86 * ad)
 
-            pp[1], pv[1] = StepSpring(pp[1], pv[1], 0, 3.6 * fm, 0.90, dt)
-            pp[2], pv[2] = StepSpring(pp[2], pv[2], st.holdB, 3.8 * fm * firstF, 0.90, dt)
-            pp[3], pv[3] = StepSpring(pp[3], pv[3], 0, 4.0 * fm, 0.90, dt)
+            pp[1], pv[1] = StepSpring(pp[1], pv[1], 0, 3.6 * fm, 0.90 * ds, dt, af and 3.6 * fm * af, ad and 0.90 * ad)
+            pp[2], pv[2] = StepSpring(pp[2], pv[2], st.holdB, 3.8 * fm * firstF, 0.90 * ds, dt, af and 3.8 * fm * firstF * af * 1.15, ad and 0.90 * ad, true)
+            pp[3], pv[3] = StepSpring(pp[3], pv[3], 0, 4.0 * fm, 0.90 * ds, dt, af and 4.0 * fm * af, ad and 0.90 * ad)
 
             local sap, sav, spp, spv = st.sap, st.sav, st.spp, st.spv
             local sf = 5.5 * (cfg.SubtleSpeed or 1)
@@ -823,7 +885,8 @@ local function VMKickSpring(wep, cfg, aimT)
     end
 
     local ap, pp, sap, spp, cx, fcx = st.ap, st.pp, st.sap, st.spp, st.cx, st.fcx
-    local active = st.rec > 1e-3 or math.abs(st.fovX) > 1e-4 or math.abs(st.fovV) > 1e-4
+    local plays = st.plays
+    local active = #plays > 0 or st.rec > 1e-3 or math.abs(st.fovX) > 1e-4 or math.abs(st.fovV) > 1e-4
         or math.abs(st.climbP) > 1e-4 or math.abs(st.climbY) > 1e-4
         or st.holdP > 1e-4 or st.holdB > 1e-4
     if not active then
@@ -862,6 +925,27 @@ local function VMKickSpring(wep, cfg, aimT)
     kickSum[4] = pp[1] + spp[1]
     kickSum[5] = pp[2] + spp[2]
     kickSum[6] = pp[3] + spp[3]
+
+    if #plays > 0 then
+        local cset = cfg.Curve and SandSwep.VMRecoilCurves and SandSwep.VMRecoilCurves[cfg.Curve]
+        local fps = (cset and cset.FPS or 60) * (cfg.CurveSpeed or 1)
+        for i = #plays, 1, -1 do
+            local play = plays[i]
+            local frame = (now - play.start) * fps
+            if frame >= #play.curve - 1 then
+                table.remove(plays, i)
+            else
+                local y, r, x = kickSum[2], kickSum[3], kickSum[4]
+                SampleCurve(play.curve, frame, kickSum, play.scale, play.rot, play.pos, cfg.CurveBounce or 1)
+                if play.mirror < 0 then
+                    kickSum[2] = y - (kickSum[2] - y)
+                    kickSum[3] = r - (kickSum[3] - r)
+                    kickSum[4] = x - (kickSum[4] - x)
+                end
+            end
+        end
+    end
+
     st.c = kickSum
     st.aimT = aimT
 
@@ -1129,7 +1213,9 @@ function SWEP:ComputeViewModelPosition(pos, ang)
     end
 
     if sprintPoseT > 0 then
-        pos = ApplyPose(pos, newAng, axes, self.SprintPos, self.SprintAng, sprintPoseT)
+        local tPos, tRot, arc = self:GetSprintPoseWeights()
+        pos = ApplyPose(pos, newAng, axes, self.SprintPos, self.SprintAng, tPos, tRot)
+        if arc > 0 and self.SprintArcPos then pos = ApplyPose(pos, newAng, axes, self.SprintArcPos, self.SprintArcAng, arc) end
     end
 
     if checkT > 0 then

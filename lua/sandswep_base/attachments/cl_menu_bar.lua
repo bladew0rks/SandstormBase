@@ -148,6 +148,51 @@ local function Measure(st, ent, ang, name)
     return fit, sw * THUMB_MARGIN, sh * THUMB_MARGIN
 end
 
+local MESH_SAMPLES = 6000
+
+local function MeshFit(ent, model, ang, name)
+    local meshes, binds = util.GetModelMeshes(model)
+    if not meshes then return end
+
+    local total = 0
+    for _, part in ipairs(meshes) do total = total + #(part.verticies or part.triangles or {}) end
+    if total == 0 then return end
+
+    local step = math.max(1, math.floor(total / MESH_SAMPLES))
+    local right, up, fwd = ang:Right(), ang:Up(), ang:Forward()
+    local skin = {}
+    local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+    local count = 0
+
+    for _, part in ipairs(meshes) do
+        local verts = part.verticies or part.triangles
+        for i = 1, #verts, step do
+            local vert = verts[i]
+            local pos
+            for _, weight in ipairs(vert.weights or {}) do
+                local bone = weight.bone
+                if skin[bone] == nil then
+                    local matrix, bind = ent:GetBoneMatrix(bone), binds and binds[bone]
+                    skin[bone] = matrix and bind and matrix * bind.matrix or false
+                end
+                if skin[bone] then pos = (pos or Vector(0, 0, 0)) + skin[bone] * vert.pos * weight.weight end
+            end
+            pos = pos or ent:LocalToWorld(vert.pos)
+
+            local r, u, f = pos:Dot(right), pos:Dot(up), pos:Dot(fwd)
+            lo[1], hi[1] = math.min(lo[1], r), math.max(hi[1], r)
+            lo[2], hi[2] = math.min(lo[2], u), math.max(hi[2], u)
+            lo[3], hi[3] = math.min(lo[3], f), math.max(hi[3], f)
+            count = count + 1
+        end
+    end
+
+    local sw, sh = math.max(hi[1] - lo[1], 0.1), math.max(hi[2] - lo[2], 0.1)
+    measureLog[name] = string.format("mesh %d of %d verts: %.1f x %.1f", count, total, sw, sh)
+
+    return right * ((lo[1] + hi[1]) * 0.5) + up * ((lo[2] + hi[2]) * 0.5) + fwd * ((lo[3] + hi[3]) * 0.5), sw * THUMB_MARGIN, sh * THUMB_MARGIN
+end
+
 concommand.Add("sandswep_iconinfo", function()
     for name, line in SortedPairs(measureLog) do print("[sandswep icon] " .. name .. ": " .. line) end
 end)
@@ -203,7 +248,9 @@ local function FinishThumb(st, thumb, key)
     local geo = geometry[geoKey]
     if not geo then
         local camFwd = (preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
-        local center, sw, sh = Measure(st, ent, camFwd:Angle(), geoKey)
+        local camAng = camFwd:Angle()
+        local center, sw, sh = MeshFit(ent, thumb.def.Model, camAng, geoKey)
+        if not center then center, sw, sh = Measure(st, ent, camAng, geoKey) end
         geo = { center = ent:WorldToLocal(center), sw = sw, sh = sh }
         geometry[geoKey] = geo
     end

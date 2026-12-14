@@ -31,7 +31,9 @@ end
 
 local function AttachmentSetNames(wep)
     local names = {}
+    local from = wep:GetMagSwapAnimDef()
     for _, _, def in wep:IterAttachments() do
+        if from and def.Slot == "magazine" then def = from end
         if def.AnimSet then names[#names + 1] = def.AnimSet end
     end
 
@@ -49,18 +51,20 @@ function SWEP:GetActiveAnimSets()
     local deployed = self.GetBipodDeployed and self:GetBipodDeployed() or false
     local launcher = self:GetGLMode()
     local attData = self:GetAttData()
+    local swapDef = self:GetMagSwapAnimDef()
 
     local last = self._animSetInputs
     if self._animSets and last and last.attData == attData and last.launcher == launcher
-        and last.locked == locked and last.deployed == deployed then
+        and last.locked == locked and last.deployed == deployed and last.swapDef == swapDef then
         return self._animSets
     end
 
     last = last or {}
     self._animSetInputs = last
-    last.attData, last.launcher, last.locked, last.deployed = attData, launcher, locked, deployed
+    last.attData, last.launcher, last.locked, last.deployed, last.swapDef = attData, launcher, locked, deployed, swapDef
 
     local key = attData
+        .. (swapDef and ("|from" .. tostring(swapDef.AnimSet)) or "")
         .. (launcher and "|gl" or "")
         .. (locked and "|e" or "")
         .. (deployed and "|d" or "")
@@ -344,6 +348,9 @@ function SWEP:PlayIdleAnim()
 
         if self:PlayLoopAnim("sprint") then return end
     end
+
+    local malfIdle = self:GetMalfunctionIdleAnim()
+    if malfIdle and self:PlayLoopAnim(malfIdle) then return end
 
     local locked = self:IsBoltLocked()
     local staged = locked and self:GetReloadStage() ~= STAGE_NONE

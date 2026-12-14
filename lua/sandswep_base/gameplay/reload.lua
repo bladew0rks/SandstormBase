@@ -48,6 +48,8 @@ function SWEP:StartReload()
     local ct = CurTime()
     local empty = self:NeedsEmptyReload()
     local animName = empty and "reload_empty" or "reload"
+    local swapAnim = self:GetMagSwapReloadAnim(animName)
+    animName = swapAnim or animName
     if not self:HasAnim(animName) then return end
 
     local speed = self:GetReloadSpeed()
@@ -63,7 +65,8 @@ function SWEP:StartReload()
     self:SetReloadState(RELOAD_TACTICAL)
     self:SetReloadEmpty(empty)
     self:SetNextPrimaryFire(ct + duration)
-    self:StartSoundSet(empty and "reload_empty" or "reload", soundDuration)
+    if swapAnim then self:SetNW2String("SandSwepMagSwapAnim", swapAnim) end
+    self:StartSoundSet(swapAnim and "magswap" or (empty and "reload_empty" or "reload"), soundDuration)
 
     local owner = self:GetOwner()
     owner:SetAnimation(PLAYER_RELOAD)
@@ -167,6 +170,7 @@ function SWEP:GetCurrentReloadEntry()
         name = empty and "reload_speed_empty" or "reload_speed"
     else
         name = empty and "reload_empty" or "reload"
+        name = self:GetMagSwapReloadAnim(name) or name
     end
 
     return self:GetAnimEntry(name)

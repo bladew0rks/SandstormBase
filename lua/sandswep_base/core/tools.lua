@@ -139,6 +139,9 @@ local KEY_BINDS = {
     { "gl",       function(wep) if wep.ToggleGLMode then wep:ToggleGLMode() end end },
     { "bipod",    function(wep) if wep.ToggleBipod then wep:ToggleBipod() end end },
     { "pointaim", function(wep) if wep.TogglePointAim then wep:TogglePointAim() end end },
+    { "inspect",  function(wep) wep:StartInspect() end },
+    { "chambercheck", function(wep) wep:StartChamberCheck() end },
+    { "firemodecheck", function(wep) wep:StartFireModeCheck() end },
 }
 
 local function BindKeys(ply, name)
@@ -353,6 +356,9 @@ if CLIENT then
         { "gl", "g", "Grenade launcher key" },
         { "bipod", "h", "Bipod key" },
         { "pointaim", "mouse4", "Point aim key (while aiming)" },
+        { "inspect", "l", "Inspect key (checks and clears a malfunction when jammed)" },
+        { "chambercheck", "k", "Chamber check key" },
+        { "firemodecheck", "j", "Fire mode check key" },
     }
 
     for _, entry in ipairs(keyDefaults) do

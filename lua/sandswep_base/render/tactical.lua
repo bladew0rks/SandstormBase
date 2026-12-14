@@ -21,7 +21,7 @@ local function DeviceEntity(wep, def, slotName)
     return found
 end
 
-local function DeviceVMRay(wep, def, slotName)
+local function DeviceVMRay(wep, def, slotName, feature)
     local ent = DeviceEntity(wep, def, slotName)
     if not ent then return end
 
@@ -38,7 +38,8 @@ local function DeviceVMRay(wep, def, slotName)
     if def.BeamLocal then
         start = LocalToWorld(def.BeamLocal, angle_zero, origin, entAng)
     else
-        local attId = def.Beam and SandSwep.AttachmentId(ent, def.Beam)
+        local beamName = feature == "Light" and def.LightBeam or def.Beam
+        local attId = beamName and SandSwep.AttachmentId(ent, beamName)
         att = attId and ent:GetAttachment(attId)
         if att then start = att.Pos end
     end
@@ -87,7 +88,7 @@ function SWEP:UpdateTacticalBeam()
         local feature = FEATURES[i]
         local def, slotName = self:GetFeatureDef(feature)
         local start, dir
-        if def then start, dir = DeviceVMRay(self, def, slotName) end
+        if def then start, dir = DeviceVMRay(self, def, slotName, feature) end
 
         if start then
             beam[feature] = ToWorldRay(start, dir, eye, eyeAng, scale, beam[feature])

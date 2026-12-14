@@ -457,7 +457,9 @@ function SWEP:HandleReloadKey(mv)
         self:SetReloadKeyHeld(false)
         if pressTime > 0 then
             self:SetReloadPressTime(0)
-            if not self:IsMagChecking() then self:StartReload() end
+            if self:IsMagChecking() then return end
+            if self:IsMalfunctioning() and self:StartMalfunctionAction() then return end
+            self:StartReload()
         end
         return
     end

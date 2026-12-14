@@ -207,6 +207,49 @@ local state = {
     smooth = {},
 }
 
+local CHECK_NOTICE = {
+    chambercheck = function(wep)
+        if wep:IsMalfunctioning() and wep:GetMalfunction() ~= SandSwep.BaseShared.MALF_MISFIRE then return "CHAMBER  ?" end
+        return wep:IsChambered() and "CHAMBER  LOADED" or "CHAMBER  EMPTY"
+    end,
+    firemodecheck = function(wep) return "FIRE MODE  " .. wep:GetFireModeName() end,
+    inspect = function(wep)
+        if not wep:UsesMalfunctions() then return end
+        return string.format("CONDITION  %d%%", math.floor(wep:GetDurabilityPercent()))
+    end,
+}
+
+local notice = { text = nil, untilTime = 0, alpha = 0 }
+
+local function NoticeText(wep)
+    if not wep.GetCurrentAction or not wep.UsesMalfunctions then return end
+
+    local action = wep:GetCurrentAction()
+    local reveal = action and CHECK_NOTICE[action.Name]
+    if reveal and wep:GetActionProgress() >= 0.5 then
+        local text = reveal(wep)
+        if text then
+            notice.text, notice.untilTime = text, wep:GetActionUntil() + 1.5
+        end
+    end
+
+    if wep:IsMalfunctioning() and not wep:GetMalfKnown() and wep:GetDryClicked() then
+        notice.text, notice.untilTime = "MALFUNCTION", CurTime() + 2
+    end
+
+    if CurTime() < notice.untilTime and notice.text then return notice.text end
+
+    if wep:IsMalfunctioning() and wep:GetMalfKnown() then return string.upper(wep:GetMalfunctionLabel()) end
+end
+
+local function UpdateNotice(wep)
+    local text = NoticeText(wep)
+    if text then notice.shown = text end
+
+    notice.alpha = SandSwep.Math.Lerp(notice.alpha, text and 1 or 0, text and FADE_IN or FADE_OUT)
+    return text ~= nil
+end
+
 local function UpdateVisibility(wep)
     local now = CurTime()
     local hold = cvShow:GetFloat()
@@ -223,6 +266,14 @@ local function UpdateVisibility(wep)
 
     if wep:IsReloading() or wep:IsMagChecking() or (wep.IsGLReloading and wep:IsGLReloading()) then
         state.showUntil = now + hold
+    end
+
+    if wep.IsInAction and wep:IsInAction("firemodecheck") then
+        state.modeUntil = now + hold
+    end
+
+    if UpdateNotice(wep) then
+        state.showUntil = math.max(state.showUntil, now + 0.5)
     end
 
     if gl ~= state.gl then
@@ -575,6 +626,11 @@ local function DrawWeaponPanel(wep, alpha, modeAlpha)
     end
 
     if alpha > 0.01 then DrawAmmoPanel(wep, kind, right, top, alpha) end
+
+    local noticeAlpha = math.min(alpha, notice.alpha)
+    if noticeAlpha > 0.01 and notice.shown then
+        TextBaseline(notice.shown, "SandHUD_Small", right - S(13), top - S(8), COL_TEXT, noticeAlpha, TEXT_ALIGN_RIGHT)
+    end
 end
 
 local function DrawHealthPanel(ply, alpha)

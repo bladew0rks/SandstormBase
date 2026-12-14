@@ -77,6 +77,7 @@ function SWEP:Think()
     if SERVER then
         self:UpdateGLState()
         self:UpdateMagSize()
+        self:ThinkMagSwap()
         self:UpdateVMPoseParams()
         self:UpdateVMBodygroups()
     end
@@ -127,7 +128,7 @@ function SWEP:UpdateIdleFidget(owner, ct)
     local active = owner:KeyDown(IN_ATTACK) or owner:KeyDown(IN_ATTACK2) or owner:KeyDown(IN_RELOAD)
         or owner:KeyDown(IN_USE) or self:GetAiming() or self:GetAimProgress() > 0 or self:GetSprinting()
         or self:IsReloading() or self:ActionBlocks("fidget") or self:IsActionBusy() or self:GetGLMode()
-        or self:IsGLReloading() or ct < self:GetNextPrimaryFire()
+        or self:IsGLReloading() or ct < self:GetNextPrimaryFire() or self:IsMalfunctioning()
         or self:GetBurstLeft() > 0 or self:GetBipodDeployed() or self:IsBipodBusy()
     local fidgeting = self:IsFidgeting()
 

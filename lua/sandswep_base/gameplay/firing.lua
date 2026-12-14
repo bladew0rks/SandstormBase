@@ -1,6 +1,7 @@
 -- Firing
 
 local SV_FLAGS = bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY)
+local MALF_MISFIRE = SandSwep.BaseShared.MALF_MISFIRE
 
 local cvRecoilMult = CreateConVar("sv_sandswep_recoil_mult", "1", SV_FLAGS,
     "Recoil multiplier for all weapons", 0, 10)
@@ -179,6 +180,15 @@ end
 function SWEP:FireShot()
     local owner = self:GetOwner()
 
+    if self:IsMalfunctioning() then
+        self:SetBurstLeft(0)
+        if self:GetDryClicked() then return end
+
+        self:SetDryClicked(true)
+        self:MalfunctionClick(false)
+        return
+    end
+
     if not self:IsChambered() then
         self:SetBurstLeft(0)
         if self:GetDryClicked() then return end
@@ -189,6 +199,14 @@ function SWEP:FireShot()
         local aimed = self:GetAimProgress() > 0.5
         self:PlayAnim(aimed and self:HasAnim("iron_dryfire") and "iron_dryfire" or "dryfire")
         self:SetNextPrimaryFire(CurTime() + 0.3)
+        return
+    end
+
+    local malf = self:RollMalfunction()
+    if malf == MALF_MISFIRE then
+        self:SetMalfunctionState(malf)
+        self:SetDryClicked(true)
+        self:MalfunctionClick(true)
         return
     end
 
@@ -208,6 +226,9 @@ function SWEP:FireShot()
     self:SetClip1(self:Clip1() - 1)
 
     if not self:IsBoltAction() then self:EjectCasing() end
+
+    self:ApplyShotWear()
+    if malf > 0 and self:Clip1() > 0 then self:SetMalfunctionState(malf) end
 
     if owner:IsPlayer() then
         self:ApplyRecoil(owner)

@@ -98,6 +98,21 @@ if CLIENT then
         if id and id >= 0 then ent:SetBodygroup(id, wep:IsAttFolded(def) and 1 or 0) end
     end
 
+    function SandSwep.ApplyAttRounds(ent, def, count)
+        if not def or not def.RoundsBodygroup or not IsValid(ent) then return end
+
+        local id = ent.SandSwepRoundsId
+        if id == nil then
+            id = ent:FindBodygroupByName(def.RoundsBodygroup) or -1
+            ent.SandSwepRoundsId = id
+        end
+        if id < 0 then return end
+
+        local max = def.RoundsMax or ent:GetBodygroupCount(id) - 1
+        local value = math.Clamp(count or max, 0, max)
+        if ent:GetBodygroup(id) ~= value then ent:SetBodygroup(id, value) end
+    end
+
     function SandSwep.ApplyAttScale(ent, def)
         if not def or not def.Scale or def.Scale == 1 then return end
 

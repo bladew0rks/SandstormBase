@@ -61,6 +61,7 @@ local function build(wep, tpik, state)
             ent:SetSkin(wep:GetAttachmentSkin(slotName, def) or 0)
             if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
             if SandSwep.ApplyAttFold then SandSwep.ApplyAttFold(wep, ent, def) end
+            if SandSwep.ApplyAttRounds then SandSwep.ApplyAttRounds(ent, def) end
 
             local parentSlot = slots[slotName] and slots[slotName].Parent
             if parentSlot and not ent.SandTPIK_Offset then

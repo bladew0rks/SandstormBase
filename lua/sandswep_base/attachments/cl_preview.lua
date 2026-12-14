@@ -85,6 +85,7 @@ local function AddPreviewAttachments(preview, wep, gun)
         if wep.GetAttachmentSkin then ent:SetSkin(wep:GetAttachmentSkin(slotName, def)) end
         SandSwep.ApplyAttScale(ent, def)
         SandSwep.ApplyAttFold(wep, ent, def)
+        SandSwep.ApplyAttRounds(ent, def)
 
         local parentSlot = slots[slotName] and slots[slotName].Parent
         if parentSlot and not ent.SandSwepOffset then

@@ -284,8 +284,9 @@ local function AddSlotList(ctx, group, slotName, list, visRows, active, tabPanel
     tabPanels[slotName] = panels
 
     local options = {}
+    local cur = ctx.wep:GetSlotAttachments()
     for _, id in ipairs(slot.Attachments or {}) do
-        if SandSwep.Attachments[id] then options[#options + 1] = id end
+        if SandSwep.Attachments[id] and ctx.wep:SlotParentOK(slotName, id, cur) then options[#options + 1] = id end
     end
     LayoutRows(ctx, options)
 

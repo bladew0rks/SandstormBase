@@ -232,6 +232,7 @@ function SWEP:HookBoneBlend(vm)
 
         if wep.VMGrip then wep:VMGrip(ent) end
         if wep.VMHandPose then wep:VMHandPose(ent) end
+        if wep.VMHandTarget then wep:VMHandTarget(ent) end
         if wep.VMTubeSelector then wep:VMTubeSelector(ent) end
         if wep.VMBoneBlend then wep:VMBoneBlend(ent, numBones) end
         if wep.VMMagRounds then wep:VMMagRounds(ent) end

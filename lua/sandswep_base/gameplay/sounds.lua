@@ -2,7 +2,9 @@
 
 local SOUNDSETS = { "reload", "reload_empty", "reload_quick", "reload_quick_empty", "magcheck", "deploy", "ready",
     "gl_reload", "gl_in", "gl_out", "sight", "reload_bolt", "holster", "cycle", "insert_start", "insert_start_empty",
-    "insert", "insert_end", "insert_clip", "tubeswap", "insert_tubeswap" }
+    "insert", "insert_end", "insert_clip", "tubeswap", "insert_tubeswap",
+    "inspect", "checkchamber", "checkfiremode", "malf_check", "malf_fix_misfire", "malf_fix_feed", "malf_fix_shell",
+    "malf_fix_softslide", "malf_fix_hardslide", "magswap" }
 
 local SOUNDSET_ANIM = {
     reload = "reload", reload_empty = "reload_empty",
@@ -12,6 +14,9 @@ local SOUNDSET_ANIM = {
     holster = "holster", cycle = "cycle", insert_start = "insert_start", insert_start_empty = "insert_start_empty",
     insert = "insert", insert_end = "insert_end", insert_clip = "insert_clip",
     tubeswap = "tubeswap", insert_tubeswap = "insert_tubeswap",
+    inspect = "inspect", checkchamber = "checkchamber", checkfiremode = "checkfiremode", malf_check = "malf_check",
+    malf_fix_misfire = "malf_fix_misfire", malf_fix_feed = "malf_fix_feed", malf_fix_shell = "malf_fix_shell",
+    malf_fix_softslide = "malf_fix_softslide", malf_fix_hardslide = "malf_fix_hardslide",
 }
 
 local SOUNDSET_FALLBACK = {
@@ -58,6 +63,11 @@ function SWEP:GetSoundEvents(name)
         if alt and #alt > 0 then return alt end
     end
 
+    if name == "magswap" then
+        local anim = self:GetNW2String("SandSwepMagSwapAnim", "")
+        return anim ~= "" and self:GetModelSoundEvents(anim) or nil
+    end
+
     local events = self.SoundEvents and self.SoundEvents[name]
     if not events or #events == 0 then
         local model = self:GetModelSoundEvents(SOUNDSET_ANIM[name] or name)
@@ -94,6 +104,11 @@ function SWEP:GetFireSound(role)
 end
 
 function SWEP:GetSoundSetBaseTime(name)
+    if name == "magswap" then
+        local anim = self:GetNW2String("SandSwepMagSwapAnim", "")
+        return anim ~= "" and self:GetAnimLength(anim) or 1
+    end
+
     local anim = SOUNDSET_ANIM[name]
     if anim and self:HasAnim(anim) then return self:GetAnimLength(anim) end
 

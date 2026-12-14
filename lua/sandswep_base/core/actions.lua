@@ -18,6 +18,8 @@ local function RegisterAction(name, def)
     SWEP.Actions[name] = def
 end
 
+SandSwep.BaseShared.RegisterAction = RegisterAction
+
 function SWEP:GetCurrentAction()
     local id = self:GetAction()
     if id <= 0 or CurTime() >= self:GetActionUntil() then return nil end

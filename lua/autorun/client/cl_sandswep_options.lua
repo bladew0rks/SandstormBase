@@ -232,8 +232,29 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         ResetButton(panel, {"cl_sandswep_key_firemode", "cl_sandswep_key_safety", "cl_sandswep_key_melee", "cl_sandswep_key_gl",
             "cl_sandswep_key_bipod", "cl_sandswep_key_pointaim", "cl_sandswep_key_tactical", "cl_sandswep_key_nvg",
             "cl_sandswep_key_firemode2", "cl_sandswep_key_safety2", "cl_sandswep_key_melee2", "cl_sandswep_key_gl2",
-            "cl_sandswep_key_bipod2", "cl_sandswep_key_pointaim2", "cl_sandswep_doubletap_delay", "cl_sandswep_tacmenu_hold", "cl_sandswep_nvgmenu_hold",
+            "cl_sandswep_key_bipod2", "cl_sandswep_key_pointaim2",
+            "cl_sandswep_doubletap_delay", "cl_sandswep_tacmenu_hold", "cl_sandswep_nvgmenu_hold",
             "cl_sandswep_fast_reload"})
+    end)
+
+    spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_eft", "EFT", "", "", function(panel)
+        panel:Help("Keys")
+        KeyRow(panel, "Inspect / fix malfunction", "cl_sandswep_key_inspect", "none", "cl_sandswep_key_inspect2")
+        KeyRow(panel, "Chamber check", "cl_sandswep_key_chambercheck", "none", "cl_sandswep_key_chambercheck2")
+        KeyRow(panel, "Fire mode check", "cl_sandswep_key_firemodecheck", "none", "cl_sandswep_key_firemodecheck2")
+        panel:ControlHelp("Tapping reload while jammed also checks, then clears the malfunction.")
+        ResetButton(panel, {"cl_sandswep_key_inspect", "cl_sandswep_key_chambercheck", "cl_sandswep_key_firemodecheck",
+            "cl_sandswep_key_inspect2", "cl_sandswep_key_chambercheck2", "cl_sandswep_key_firemodecheck2"})
+
+        panel:Help("Malfunctions (server)")
+        panel:NumSlider("Malfunction chance multiplier", "sv_sandswep_malfunctions", 0, 10, 2)
+        panel:ControlHelp("0 turns malfunctions off.")
+        panel:NumSlider("Durability wear multiplier", "sv_sandswep_durability_wear", 0, 10, 2)
+        panel:NumSlider("Starting durability (%)", "sv_sandswep_durability_start", 1, 100, 0)
+        panel:Button("Repair held weapon", "sandswep_repair")
+        panel:Button("Jam held weapon (random)", "sandswep_malfunction")
+        panel:ControlHelp("The two buttons need admin or sv_cheats.")
+        ResetButton(panel, {"sv_sandswep_malfunctions", "sv_sandswep_durability_wear", "sv_sandswep_durability_start"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_server", "Server", "", "", function(panel)

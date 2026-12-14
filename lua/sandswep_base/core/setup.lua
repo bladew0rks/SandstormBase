@@ -3,9 +3,63 @@ local STAGE_NONE, STAGE_MAGOUT, STAGE_BOLT = Shared.STAGE_NONE, Shared.STAGE_MAG
 
 -- Setup
 
+local attIndex = setmetatable({}, { __mode = "k" })
+
+local function AttIndex(slots)
+    local idx = attIndex[slots]
+    if idx then return idx end
+
+    local names = table.GetKeys(slots)
+    table.sort(names)
+    idx = { names = names, pos = {}, ids = {} }
+    for i, name in ipairs(names) do
+        idx.pos[name] = i
+        local map = {}
+        for j, id in ipairs(slots[name].Attachments or {}) do map[id] = j end
+        idx.ids[name] = map
+    end
+    attIndex[slots] = idx
+    return idx
+end
+
+function SWEP:SetAttData(str)
+    local idx = AttIndex(self:GetAttachmentSlots())
+    local out = {}
+    for token in string.gmatch(str or "", "[^;]+") do
+        local slot, id = string.match(token, "^([%w_]+)=([%w_]+)$")
+        local si = slot and idx.pos[slot]
+        local ai = si and idx.ids[slot][id]
+        out[#out + 1] = ai and ("#" .. si .. "." .. ai) or token
+    end
+    self:SetAttDataNet(table.concat(out, ";"))
+end
+
+function SWEP:GetAttData()
+    local raw = self:GetAttDataNet()
+    if self._attDataRaw == raw and self._attDataSlots == self:GetAttachmentSlots() then return self._attDataStr end
+
+    local slots = self:GetAttachmentSlots()
+    local idx = AttIndex(slots)
+    local out = {}
+    for token in string.gmatch(raw, "[^;]+") do
+        local si, ai = string.match(token, "^#(%d+)%.(%d+)$")
+        if si then
+            local name = idx.names[tonumber(si)]
+            local id = name and (slots[name].Attachments or {})[tonumber(ai)]
+            if id then out[#out + 1] = name .. "=" .. id end
+        else
+            out[#out + 1] = token
+        end
+    end
+
+    local str = table.concat(out, ";")
+    self._attDataRaw, self._attDataSlots, self._attDataStr = raw, slots, str
+    return str
+end
+
 function SWEP:SetupDataTables()
     self:NetworkVar("String", 0, "MagData")
-    self:NetworkVar("String", 1, "AttData")         -- "optic=optic_eotech;tactical=tac_peq15"
+    self:NetworkVar("String", 1, "AttDataNet")
     self:NetworkVar("String", 2, "AttSkins")
     self:NetworkVar("Bool",   6, "LaserOn")
     self:NetworkVar("Bool",   7, "LightOn")
@@ -84,6 +138,11 @@ function SWEP:SetupDataTables()
     self:NetworkVar("Int",   14, "InsertPhase")
     self:NetworkVar("Int",   12, "OtherTube")
     self:NetworkVar("Int",   16, "FedShots")
+    self:NetworkVar("Int",   17, "Malfunction")
+    self:NetworkVar("Int",   18, "Durability")
+    self:NetworkVar("Int",   19, "HeatMilli")
+    self:NetworkVar("Int",   20, "HeatTick")
+    self:NetworkVar("Bool",  29, "MalfKnown")
 
     self:NetworkVarNotify("FireModeIndex", function(ent, _, _, new)
         ent:UpdateHoldType(ent:GetFireModes()[new] == "safe")
@@ -118,6 +177,8 @@ function SWEP:Initialize()
 
         if self.Tubes then self:SetOtherTube(size) end
     end
+
+    self:InitDurability()
 end
 
 local SAVED_TIMES = {
@@ -173,6 +234,8 @@ function SWEP:UpdateMagSize()
     if not last or last == key then return end
 
     if self:IsReloading() then self:CancelReload() end
+    local fromId = string.match(last, "|([%w_]+)$") or ""
+    local fromRounds = self:Clip1() - ((self.ChamberRound and self:IsChambered()) and 1 or 0)
 
     local clip = self:Clip1()
     local chambered = (self.ChamberRound and self:IsChambered()) and 1 or 0
@@ -191,6 +254,7 @@ function SWEP:UpdateMagSize()
     self:SetClip1(inGun + chambered)
     self:SetReloadStage(STAGE_NONE)
     self:SetReloadSaveTime(0)
+    self:QueueMagSwap(fromId, fromRounds)
 end
 
 -- Magazine helpers

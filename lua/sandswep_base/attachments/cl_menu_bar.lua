@@ -770,8 +770,9 @@ function Internal.BuildBarMenu(st)
         local slot = st.selected and st.slots[st.selected]
         if slot then
             AddBackTile(st)
+            local cur = st.wep:GetSlotAttachments()
             for _, id in ipairs(slot.Attachments or {}) do
-                if SandSwep.Attachments[id] then AddOptionTile(st, st.selected, id) end
+                if SandSwep.Attachments[id] and st.wep:SlotParentOK(st.selected, id, cur) then AddOptionTile(st, st.selected, id) end
             end
             strip.offset = keepOffset and offset or 0
         else

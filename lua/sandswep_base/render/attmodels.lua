@@ -81,7 +81,7 @@ end
 
 local function ModelsCurrent(wep, key, vm)
     return key and key.att == wep:GetAttData() and key.skins == wep:GetAttSkins() and key.vm == vm
-        and key.model == vm:GetModel() and key.edit == wep._attEditVer
+        and key.model == vm:GetModel() and key.edit == wep._attEditVer and key.from == wep:GetMagSwapFrom()
 end
 
 local function AllValid(list)
@@ -129,13 +129,17 @@ function SWEP:UpdateVMAttachmentModels(vm)
     end
 
     local children = {}
+    local from = self:GetMagSwapFrom()
     for slotName, id, def in self:IterAttachments() do
+        local swapped = from and def.Slot == "magazine"
+        if swapped then id, def = from, SandSwep.Attachments[from] end
         local ent = def.Model and ClientsideModel(def.Model, RENDERGROUP_VIEWMODEL)
         if not IsValid(ent) then continue end
 
         SetupLighting(ent)
         ent.SandSwepDef = def
         ent.SandSwepSlot = slotName
+        ent.SandSwepMagFrom = swapped or nil
         ent.SandSwepOffset = self:GetAttachmentOffset(slotName, id, def)
         ent:SetSkin(self:GetAttachmentSkin(slotName, def))
         SandSwep.ApplyAttScale(ent, def)
@@ -173,6 +177,7 @@ function SWEP:UpdateVMAttachmentModels(vm)
         vm = vm,
         model = vm:GetModel(),
         edit = self._attEditVer,
+        from = from,
     }
 end
 

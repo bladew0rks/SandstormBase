@@ -355,6 +355,11 @@ function SWEP:GetDesiredBodygroups()
     end
     if self.BeltLinksBodygroup then groups[self.BeltLinksBodygroup] = self:GetBeltLinksShown() end
 
+    local malf = self:GetMalfunctionBodygroups()
+    if malf then
+        for name, value in pairs(malf) do groups[name] = value end
+    end
+
     return groups
 end
 
@@ -375,11 +380,12 @@ end
 function SWEP:GetVMBodygroupList(vm)
     local cached = self._bgList
     local att, model, noMag = self:GetAttData(), vm:GetModel(), self:IsMagHidden()
+    local malf = self:GetMalfunction()
     local belt = self.BeltBodygroup and self:GetBeltLinks() or 0
     local links = self.BeltLinksBodygroup and self:GetBeltLinksShown() or 0
 
     if cached and cached.att == att and cached.model == model and cached.noMag == noMag
-        and cached.belt == belt and cached.links == links then
+        and cached.belt == belt and cached.links == links and cached.malf == malf then
         return cached.list, cached.skin
     end
 
@@ -398,6 +404,7 @@ function SWEP:GetVMBodygroupList(vm)
         noMag = noMag,
         belt = belt,
         links = links,
+        malf = malf,
         list = list,
         skin = self:GetDesiredSkin(),
     }

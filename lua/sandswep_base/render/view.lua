@@ -700,6 +700,11 @@ local function VMKickSpring(wep, cfg, aimT)
             fovV = 0,
             climbP = 0,
             climbY = 0,
+            sx = { 0, 0, 0 },
+            sv = { 0, 0, 0 },
+            jx = { 0, 0, 0, 0 },
+            jv = { 0, 0, 0, 0 },
+            rf = 1,
             holdP = 0,
             holdB = 0,
             rec = 0,
@@ -711,6 +716,8 @@ local function VMKickSpring(wep, cfg, aimT)
     elseif not st.plays then
         st.plays = {}
     end
+    if not st.sx then st.sx, st.sv, st.rf = { 0, 0, 0 }, { 0, 0, 0 }, 1 end
+    if not st.jx then st.jx, st.jv = { 0, 0, 0, 0 }, { 0, 0, 0, 0 } end
 
     local clip = wep:Clip1()
     local lastClip = wep._vmkClip
@@ -745,7 +752,17 @@ local function VMKickSpring(wep, cfg, aimT)
         local bump = Lerp(aimT, cfg.BumpUpHip or 0.06, cfg.BumpUp or -0.10)
 
         local firstKick = st.rec <= 1 and (cfg.FirstShotKick or 1) or 1
-        local dp = pitch * rotAim * firstKick * math.Rand(0.9, 1.12)
+        local pvar = cfg.PitchVar
+        local pmul
+        if pvar then
+            st.pnoise = Lerp(cfg.PitchVarSmooth or 0.45, math.Rand(-1, 1), st.pnoise or 0)
+            st.pwalk = math.Clamp((st.pwalk or 0) * 0.8 + math.Rand(-1, 1) * 0.45, -1, 1)
+            pmul = 1 + st.pnoise * pvar + st.pwalk * (cfg.PitchWander or 0)
+            pmul = math.max(pmul, 0.25)
+        else
+            pmul = math.Rand(0.9, 1.12)
+        end
+        local dp = pitch * rotAim * firstKick * pmul
         local dy = yaw * rotAim * latAim * firstKick
         local dr = roll * rotAim * latAim * firstKick
         local db = punch * posAim * firstKick * math.Rand(0.92, 1.08)
@@ -761,10 +778,34 @@ local function VMKickSpring(wep, cfg, aimT)
 
         st.pp[1] = math.Clamp(st.pp[1] + dy * 0.08 * snap, -0.6, 0.6)
         if snap < 1 then st.pv[1] = st.pv[1] + dy * 2.2 * (1 - snap) * velBoost end
+        local side = cfg.Side or 0
+        if side > 0 then
+            st.swalk = math.Clamp((st.swalk or 0) * 0.75 + math.Rand(-1, 1) * 0.5, -1, 1)
+            st.pv[1] = st.pv[1] + side * scale * posAim * latAim * (st.swalk * 0.6 + math.Rand(-1, 1) * 0.4) * 3 * velBoost
+        end
         st.pp[2] = math.min(st.pp[2] + db * 0.55 * snap, 2.2)
-        st.pv[2] = st.pv[2] + db * 8 * velBoost * (cfg.AttackFreq and 1.15 or 1)
+        st.pv[2] = st.pv[2] + db * 8 * velBoost * (cfg.AttackFreq and 1.15 or 1) * (cfg.BackSpeed or 1)
         st.pp[3] = math.Clamp(st.pp[3] + dp * bump * snap, -0.5, 0.5)
         if snap < 1 then st.pv[3] = st.pv[3] + dp * bump * 24 * (1 - snap) * velBoost end
+
+        local settle = (cfg.Settle or 0) * math.max(0, 1 - (st.rec - 1) / (cfg.SettleShots or 4))
+        if settle > 0 then
+            local smax = cfg.SettleMax or 1.4
+            local bmax = cfg.SettleBackMax or 0.15
+            local sx, sv = st.sx, st.sv
+            sv[1] = sv[1] + dp * settle * 2.5 * math.max(0, 1 - math.abs(sx[1]) / smax)
+            sv[2] = sv[2] + db * settle * 2.5 * math.max(0, 1 - math.abs(sx[2]) / bmax)
+            sv[3] = sv[3] + dr * settle * 2.0 * math.max(0, 1 - math.abs(sx[3]) / smax)
+        end
+
+        local jolt = cfg.Jolt or 0
+        if jolt > 0 then
+            local jv = st.jv
+            jv[1] = jv[1] + dp * jolt * 2.8 * math.Rand(0.8, 1.2)
+            jv[2] = jv[2] + (math.random() < 0.5 and -1 or 1) * math.abs(dp) * jolt * 0.9 * math.Rand(0.3, 1)
+            jv[3] = jv[3] + (math.random() < 0.5 and -1 or 1) * math.max(math.abs(dr), 0.5) * jolt * 2.0 * math.Rand(0.5, 1)
+            jv[4] = jv[4] + db * jolt * 2.2 * math.Rand(0.85, 1.15)
+        end
 
         local holdStart = cfg.HoldStart or 0
         local holdW = holdStart > 0 and math.Clamp((st.rec - holdStart) * 0.5, 0, 1) or 1
@@ -844,7 +885,9 @@ local function VMKickSpring(wep, cfg, aimT)
                 st.rec = math.max(0, st.rec - dt * (cfg.ResetRate or 4.5))
             end
 
-            local fm = cfg.Freq or 1
+            local rfTarget = (now - st.lastShot > (cfg.RecoverDelay or 0.12)) and (cfg.RecoverFreq or 1) or 1
+            st.rf = st.rf + (rfTarget - st.rf) * (1 - math.exp(-(cfg.RecoverBlend or 8) * dt))
+            local fm = (cfg.Freq or 1) * st.rf
             local firstF = st.rec <= 1.5 and (cfg.FirstShotFreq or 1.12) or 1
             local hold = math.exp(-(cfg.HoldDecay or 2.4) * dt)
             st.holdP, st.holdB = st.holdP * hold, st.holdB * hold
@@ -858,7 +901,7 @@ local function VMKickSpring(wep, cfg, aimT)
             ap[3], av[3] = StepSpring(ap[3], av[3], 0, 2.8 * fm, 0.86 * ds, dt, af and 3.4 * fm * af, ad and 0.86 * ad)
 
             pp[1], pv[1] = StepSpring(pp[1], pv[1], 0, 3.6 * fm, 0.90 * ds, dt, af and 3.6 * fm * af, ad and 0.90 * ad)
-            pp[2], pv[2] = StepSpring(pp[2], pv[2], st.holdB, 3.8 * fm * firstF, 0.90 * ds, dt, af and 3.8 * fm * firstF * af * 1.15, ad and 0.90 * ad, true)
+            pp[2], pv[2] = StepSpring(pp[2], pv[2], st.holdB, 3.8 * fm * firstF, 0.90 * ds, dt, af and 3.8 * fm * firstF * af * 1.15 * (cfg.BackSpeed or 1), ad and 0.90 * ad, true)
             pp[3], pv[3] = StepSpring(pp[3], pv[3], 0, 4.0 * fm, 0.90 * ds, dt, af and 4.0 * fm * af, ad and 0.90 * ad)
 
             local sap, sav, spp, spv = st.sap, st.sav, st.spp, st.spv
@@ -881,6 +924,18 @@ local function VMKickSpring(wep, cfg, aimT)
             fcx[3], fcv[3] = StepSpring(fcx[3], fcv[3], 0, 13.0, 0.82, dt)
 
             st.fovX, st.fovV = StepSpring(st.fovX, st.fovV, 0, 9.0, 0.88, dt)
+
+            local jx, jv = st.jx, st.jv
+            local jfq, jdp = cfg.JoltFreq or 17, cfg.JoltDamp or 0.35
+            for k = 1, 4 do
+                jx[k], jv[k] = StepSpring(jx[k], jv[k], 0, jfq, jdp, dt)
+            end
+
+            local sx, sv = st.sx, st.sv
+            local sfq, sdp = cfg.SettleFreq or 0.9, cfg.SettleDamp or 0.62
+            for k = 1, 3 do
+                sx[k], sv[k] = StepSpring(sx[k], sv[k], 0, sfq, sdp, dt)
+            end
         end
     end
 
@@ -895,7 +950,9 @@ local function VMKickSpring(wep, cfg, aimT)
                 or math.abs(pp[k]) > 1e-4 or math.abs(st.pv[k]) > 1e-4
                 or math.abs(sap[k]) > 1e-4 or math.abs(spp[k]) > 1e-4
                 or math.abs(cx[k]) > 1e-4 or math.abs(st.cv[k]) > 1e-4
-                or math.abs(fcx[k]) > 1e-4 or math.abs(st.fcv[k]) > 1e-4 then
+                or math.abs(fcx[k]) > 1e-4 or math.abs(st.fcv[k]) > 1e-4
+                or math.abs(st.sx[k]) > 1e-4 or math.abs(st.sv[k]) > 1e-4
+                or math.abs(st.jx[k]) > 1e-4 or math.abs(st.jv[k]) > 1e-4 or math.abs(st.jx[4]) > 1e-4 or math.abs(st.jv[4]) > 1e-4 then
                 active = true
                 break
             end
@@ -910,7 +967,10 @@ local function VMKickSpring(wep, cfg, aimT)
             spp[k], st.spv[k] = 0, 0
             cx[k], st.cv[k] = 0, 0
             fcx[k], st.fcv[k] = 0, 0
+            st.sx[k], st.sv[k] = 0, 0
         end
+        for k = 1, 4 do st.jx[k], st.jv[k] = 0, 0 end
+        st.rf = 1
         st.fovX, st.fovV = 0, 0
         st.climbP, st.climbY = 0, 0
         st.holdP, st.holdB = 0, 0
@@ -919,11 +979,12 @@ local function VMKickSpring(wep, cfg, aimT)
         return false
     end
 
-    kickSum[1] = ap[1] + sap[1]
-    kickSum[2] = ap[2] + sap[2]
-    kickSum[3] = ap[3] + sap[3]
+    local sx, jx = st.sx, st.jx
+    kickSum[1] = ap[1] + sap[1] + sx[1] + jx[1]
+    kickSum[2] = ap[2] + sap[2] + jx[2]
+    kickSum[3] = ap[3] + sap[3] + sx[3] + jx[3]
     kickSum[4] = pp[1] + spp[1]
-    kickSum[5] = pp[2] + spp[2]
+    kickSum[5] = pp[2] + spp[2] + sx[2] + jx[4]
     kickSum[6] = pp[3] + spp[3]
 
     if #plays > 0 then
@@ -950,7 +1011,7 @@ local function VMKickSpring(wep, cfg, aimT)
     st.aimT = aimT
 
     local cs = st.camSum
-    cs[1] = cx[1] + fcx[1] + st.holdP * aimT * (cfg.HoldAimCam or 1)
+    cs[1] = cx[1] + fcx[1] + st.holdP * aimT * (cfg.HoldAimCam or 1) + sx[1] * (cfg.SettleCam or 0.25) + jx[1] * (cfg.JoltCam or 0)
     cs[2] = cx[2] + fcx[2]
     cs[3] = cx[3] + fcx[3]
     wep._kickCam = cs

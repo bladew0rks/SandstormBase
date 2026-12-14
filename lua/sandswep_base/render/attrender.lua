@@ -45,9 +45,24 @@ function SWEP:PreDrawViewModel(vm)
     end
 end
 
+function SWEP:ApplyVMAttRounds()
+    local ents = self._vmAttEnts
+    if not ents then return end
+
+    local count = self:IsMagHidden() and 0 or self:GetLoadedMagRounds()
+    local _, fromRounds = self:GetMagSwapFrom()
+    for _, ent in pairs(ents) do
+        local def = ent.SandSwepDef
+        if def and def.RoundsBodygroup then
+            SandSwep.ApplyAttRounds(ent, def, ent.SandSwepMagFrom and (fromRounds or 0) or count)
+        end
+    end
+end
+
 function SWEP:PostDrawViewModel(vm)
     if not next(self:GetAttachmentSlots()) then return end
     self:UpdateVMAttachmentModels(vm)
+    self:ApplyVMAttRounds()
 
     cvSightDev = cvSightDev or GetConVar("cl_sandswep_sightdev")
     local aimT = (cvSightDev and cvSightDev:GetBool()) and 1 or self:GetAimProgress()

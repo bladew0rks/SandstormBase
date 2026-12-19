@@ -4,7 +4,8 @@ local SOUNDSETS = { "reload", "reload_empty", "reload_quick", "reload_quick_empt
     "gl_reload", "gl_in", "gl_out", "sight", "reload_bolt", "holster", "cycle", "insert_start", "insert_start_empty",
     "insert", "insert_end", "insert_clip", "tubeswap", "insert_tubeswap",
     "inspect", "checkchamber", "checkfiremode", "malf_check", "malf_fix_misfire", "malf_fix_feed", "malf_fix_shell",
-    "malf_fix_softslide", "malf_fix_hardslide", "magswap" }
+    "malf_fix_softslide", "malf_fix_hardslide", "magswap",
+    "malf_check_misfire", "malf_check_feed", "malf_check_shell", "malf_check_softslide", "malf_check_hardslide" }
 
 local SOUNDSET_ANIM = {
     reload = "reload", reload_empty = "reload_empty",
@@ -17,6 +18,8 @@ local SOUNDSET_ANIM = {
     inspect = "inspect", checkchamber = "checkchamber", checkfiremode = "checkfiremode", malf_check = "malf_check",
     malf_fix_misfire = "malf_fix_misfire", malf_fix_feed = "malf_fix_feed", malf_fix_shell = "malf_fix_shell",
     malf_fix_softslide = "malf_fix_softslide", malf_fix_hardslide = "malf_fix_hardslide",
+    malf_check_misfire = "malf_check_misfire", malf_check_feed = "malf_check_feed", malf_check_shell = "malf_check_shell",
+    malf_check_softslide = "malf_check_softslide", malf_check_hardslide = "malf_check_hardslide",
 }
 
 local SOUNDSET_FALLBACK = {

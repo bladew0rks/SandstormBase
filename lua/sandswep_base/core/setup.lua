@@ -22,38 +22,86 @@ local function AttIndex(slots)
     return idx
 end
 
+local NO_SLOTS = {}
+
 function SWEP:SetAttData(str)
-    local idx = AttIndex(self:GetAttachmentSlots())
-    local out = {}
+    local static = self.AttachmentSlots or NO_SLOTS
+    local idx = AttIndex(static)
+    local tokens, atts = {}, {}
     for token in string.gmatch(str or "", "[^;]+") do
         local slot, id = string.match(token, "^([%w_]+)=([%w_]+)$")
-        local si = slot and idx.pos[slot]
-        local ai = si and idx.ids[slot][id]
-        out[#out + 1] = ai and ("#" .. si .. "." .. ai) or token
+        tokens[#tokens + 1] = { token, slot, id }
+        if slot then atts[slot] = id end
+    end
+    table.sort(tokens, function(a, b)
+        local la, lb = a[2] and #a[2] or 0, b[2] and #b[2] or 0
+        if la ~= lb then return la < lb end
+        return a[1] < b[1]
+    end)
+
+    local slots = self.SlotsFor and self:SlotsFor(atts) or static
+    local out, pos = {}, {}
+    for i, entry in ipairs(tokens) do
+        local token, slot, id = entry[1], entry[2], entry[3]
+        local cfg = slot and slots[slot]
+        local packed
+        if cfg and cfg.Dynamic then
+            local parent = pos[cfg.Parent]
+            for ai, allowed in ipairs(parent and cfg.Attachments or NO_SLOTS) do
+                if allowed == id then
+                    packed = "$" .. parent .. "." .. cfg.Index .. "." .. ai
+                    break
+                end
+            end
+        elseif slot then
+            local si = idx.pos[slot]
+            local ai = si and idx.ids[slot][id]
+            packed = ai and ("#" .. si .. "." .. ai)
+        end
+        out[i] = packed or token
+        if slot then pos[slot] = i end
     end
     self:SetAttDataNet(table.concat(out, ";"))
+    self._attDataFrame, self._attCacheFrame = nil, nil
 end
 
 function SWEP:GetAttData()
-    local raw = self:GetAttDataNet()
-    if self._attDataRaw == raw and self._attDataSlots == self:GetAttachmentSlots() then return self._attDataStr end
+    local frame = CLIENT and FrameNumber()
+    if frame and self._attDataFrame == frame then return self._attDataStr end
 
-    local slots = self:GetAttachmentSlots()
+    local raw = self:GetAttDataNet()
+    self._attDataFrame = frame
+    local slots, rev = self.AttachmentSlots or NO_SLOTS, SandSwep.AttRev
+    if self._attDataRaw == raw and self._attDataSlots == slots and self._attDataRev == rev then return self._attDataStr end
+
     local idx = AttIndex(slots)
-    local out = {}
+    local out, decoded = {}, {}
     for token in string.gmatch(raw, "[^;]+") do
+        local name, id
         local si, ai = string.match(token, "^#(%d+)%.(%d+)$")
+        local pi, ci, di = string.match(token, "^%$(%d+)%.(%d+)%.(%d+)$")
         if si then
-            local name = idx.names[tonumber(si)]
-            local id = name and (slots[name].Attachments or {})[tonumber(ai)]
-            if id then out[#out + 1] = name .. "=" .. id end
+            name = idx.names[tonumber(si)]
+            id = name and (slots[name].Attachments or {})[tonumber(ai)]
+        elseif pi then
+            local parent = decoded[tonumber(pi)]
+            for _, kid in ipairs(parent and self.DynamicChildSlots and self:DynamicChildSlots(parent[1], parent[2]) or NO_SLOTS) do
+                if kid[2].Index == tonumber(ci) then
+                    name, id = kid[1], kid[2].Attachments[tonumber(di)]
+                    break
+                end
+            end
         else
-            out[#out + 1] = token
+            name, id = string.match(token, "^([%w_]+)=([%w_]+)$")
         end
+        decoded[#decoded + 1] = name and id and { name, id } or false
+        if name and id then out[#out + 1] = name .. "=" .. id end
     end
 
+    table.sort(out)
     local str = table.concat(out, ";")
-    self._attDataRaw, self._attDataSlots, self._attDataStr = raw, slots, str
+    self._attDataRaw, self._attDataSlots, self._attDataRev, self._attDataStr = raw, slots, rev, str
+    self._attCacheFrame = nil
     return str
 end
 

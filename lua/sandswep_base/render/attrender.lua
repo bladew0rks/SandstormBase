@@ -35,6 +35,7 @@ function SWEP:PreDrawViewModel(vm)
     self:ApplyHandScale(vm)
     self:ApplyAnimOffset(vm)
     self:ApplySeqStep(vm)
+    if self.TrackHandTarget then self:TrackHandTarget(vm) end
     self:ApplyCoverPose(vm)
     self:ApplyVMFireModePose(vm)
 
@@ -54,7 +55,7 @@ function SWEP:ApplyVMAttRounds()
     for _, ent in pairs(ents) do
         local def = ent.SandSwepDef
         if def and def.RoundsBodygroup then
-            SandSwep.ApplyAttRounds(ent, def, ent.SandSwepMagFrom and (fromRounds or 0) or count)
+            SandSwep.ApplyAttRounds(ent, def, ent.SandSwepMagFrom and (fromRounds or 0) or count, self)
         end
     end
 end

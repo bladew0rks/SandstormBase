@@ -56,6 +56,8 @@ local MODULES = {
     "render/vmgrip",
     "render/vmhandpose",
     "render/vmhandtarget",
+    "render/vmzoomhand",
+    "render/envtint",
     "render/vmblend",
     "render/seqstep",
     "render/vmparts",

@@ -6,10 +6,7 @@ local Smoothstep = SandSwep.Math.Smoothstep
 -- Attachments
 
 local NO_SLOTS = {}
-
-function SWEP:GetAttachmentSlots()
-    return self.AttachmentSlots or NO_SLOTS
-end
+local MAX_SLOT_DEPTH = 8
 
 local function OverrideDef(wep, id, def)
     local override = wep.AttachmentOverrides and wep.AttachmentOverrides[id]
@@ -28,19 +25,165 @@ local function OverrideDef(wep, id, def)
     return merged
 end
 
-function SWEP:AttCache()
+local catIndex, catRev
+
+local function CategoryIndex()
+    local rev = SandSwep.AttRev
+    if catIndex and catRev == rev then return catIndex end
+
+    catIndex, catRev = {}, rev
+    for id, def in pairs(SandSwep.Attachments) do
+        local cats = def.Category
+        if isstring(cats) then cats = { cats } end
+        for _, cat in ipairs(istable(cats) and cats or {}) do
+            catIndex[cat] = catIndex[cat] or {}
+            table.insert(catIndex[cat], id)
+        end
+    end
+    for _, list in pairs(catIndex) do table.sort(list) end
+
+    return catIndex
+end
+
+local function DynamicIds(wep, slot)
+    local out, seen = {}, {}
+    local drop = {}
+    for _, id in ipairs(slot.Exclude or {}) do drop[id] = true end
+    local exclude = wep.ExcludeAttachments or NO_SLOTS
+
+    local function Add(id)
+        if seen[id] or drop[id] or exclude[id] then return end
+        seen[id] = true
+        out[#out + 1] = id
+    end
+
+    for _, id in ipairs(slot.Attachments or {}) do Add(id) end
+    if slot.Categories then
+        local index = CategoryIndex()
+        for _, cat in ipairs(slot.Categories) do
+            for _, id in ipairs(index[cat] or {}) do Add(id) end
+        end
+    end
+
+    return out
+end
+
+function SWEP:DynamicChildSlots(parentName, id)
+    local def = id and SandSwep.Attachments[id]
+    if not def then return end
+    def = OverrideDef(self, id, def)
+    if not istable(def.Slots) then return end
+
+    local rev = SandSwep.AttRev
+    local cache = self._childSlots
+    if not cache or cache.rev ~= rev then
+        cache = { rev = rev }
+        self._childSlots = cache
+    end
+
+    local cacheKey = parentName .. "=" .. id
+    local list = cache[cacheKey]
+    if list then return list end
+
+    local keys = table.GetKeys(def.Slots)
+    table.sort(keys)
+
+    local static, overrides = self.AttachmentSlots or NO_SLOTS, self.SlotOverrides or NO_SLOTS
+    list = {}
+    for index, key in ipairs(keys) do
+        local name = parentName .. "_" .. key
+        local override = overrides[name]
+        if override == nil then override = overrides[key] end
+
+        if override ~= false and not static[name] and string.match(name, "^[%w_]+$") then
+            local slot = {}
+            for k, v in pairs(def.Slots[key]) do slot[k] = v end
+            for k, v in pairs(istable(override) and override or NO_SLOTS) do slot[k] = v end
+            slot.Parent, slot.Dynamic, slot.Owner, slot.Key, slot.Index = parentName, true, id, key, index
+            slot.Attachments = DynamicIds(self, slot)
+            list[#list + 1] = { name, slot }
+        end
+    end
+
+    cache[cacheKey] = list
+    return list
+end
+
+function SWEP:SlotsFor(atts)
+    local merged = self._mergedSlots
+    if merged and merged.atts == atts then return merged.slots end
+
+    local static = self.AttachmentSlots or NO_SLOTS
+    local out, depth = nil, {}
+
+    local queue = table.GetKeys(static)
+    table.sort(queue)
+
+    local i = 1
+    while queue[i] do
+        local name = queue[i]
+        i = i + 1
+
+        local slot = (out or static)[name]
+        local id = atts[name] or slot.Fallback
+        local level = depth[name] or 0
+        local kids = id and level < MAX_SLOT_DEPTH and self:DynamicChildSlots(name, id)
+        if kids and #kids > 0 then
+            if not out then
+                out = {}
+                for k, v in pairs(static) do out[k] = v end
+            end
+            for _, kid in ipairs(kids) do
+                if not out[kid[1]] then
+                    out[kid[1]] = kid[2]
+                    depth[kid[1]] = level + 1
+                    queue[#queue + 1] = kid[1]
+                end
+            end
+        end
+    end
+
+    return out or static
+end
+
+function SWEP:GetAttachmentSlots()
+    local static = self.AttachmentSlots
+    if not static then return NO_SLOTS end
+    if not self.GetAttDataNet then return static end
+
     local key, rev = self:GetAttData(), SandSwep.AttRev
-    local cache = self._attCache
-    if cache and cache.key == key and cache.rev == rev then return cache end
+    local merged = self._mergedSlots
+    if merged and merged.key == key and merged.rev == rev and merged.static == static then return merged.slots end
 
     local atts = {}
     for slot, id in string.gmatch(key, "([%w_]+)=([%w_]+)") do atts[slot] = id end
 
+    self._mergedSlots = nil
+    local slots = self:SlotsFor(atts)
+    self._mergedSlots = { key = key, rev = rev, static = static, atts = atts, slots = slots }
+    return slots
+end
+
+function SWEP:AttCache()
+    local cache, rev = self._attCache, SandSwep.AttRev
+    local frame = CLIENT and FrameNumber()
+    if frame and cache and self._attCacheFrame == frame and cache.rev == rev then return cache end
+
+    local key = self:GetAttData()
+    self._attCacheFrame = frame
+    if cache and cache.key == key and cache.rev == rev then return cache end
+
     local slots = self:GetAttachmentSlots()
+    local merged = self._mergedSlots
+    local atts = merged and merged.key == key and merged.atts
+    if not atts then
+        atts = {}
+        for slot, id in string.gmatch(key, "([%w_]+)=([%w_]+)") do atts[slot] = id end
+    end
     local names = {}
     for name, slot in pairs(slots) do
         if (atts[name] or slot.Fallback) and not (slot.RequiresSlot and not atts[slot.RequiresSlot])
-            and self:SlotParentOK(name, atts[name] or slot.Fallback, atts) then
+            and self:SlotParentOK(name, atts[name] or slot.Fallback, atts, slots) then
             names[#names + 1] = name
         end
     end
@@ -124,15 +267,17 @@ function SWEP:IterAttachments()
     return NextAtt, self:AttCache(), nil
 end
 
-function SWEP:SlotParentOK(name, id, atts)
-    local slots = self:GetAttachmentSlots()
+function SWEP:SlotParentOK(name, id, atts, slots)
+    slots = slots or self:SlotsFor(atts)
     local slot = slots[name]
-    local parent = slot and slot.Parent
-    if not parent then return true end
+    if not slot then return false end
+    local parent = slot.Parent
+    if not parent or not slots[parent] then return not slot.Dynamic end
 
     local parentSlot = slots[parent]
     local pid = atts[parent] or (parentSlot and parentSlot.Fallback)
-    if not pid or not self:SlotParentOK(parent, pid, atts) then return false end
+    if not pid or not self:SlotParentOK(parent, pid, atts, slots) then return false end
+    if slot.Dynamic then return slot.Owner == pid end
     if not slot.ParentFilter then return true end
 
     local allowed = slot.ParentFilter[pid]
@@ -151,20 +296,22 @@ function SWEP:SlotDepth(name)
 end
 
 function SWEP:SlotAvailable(name, atts)
-    local slot = self:GetAttachmentSlots()[name]
-    if not slot or slot.Hidden then return false end
     atts = atts or self:GetSlotAttachments()
+    local slots = self:SlotsFor(atts)
+    local slot = slots[name]
+    if not slot or slot.Hidden then return false end
     if slot.RequiresSlot and not atts[slot.RequiresSlot] then return false end
-    return self:SlotParentOK(name, nil, atts)
+    return self:SlotParentOK(name, nil, atts, slots)
 end
 
 function SWEP:CanAttach(slotName, id, atts)
-    local slot = self:GetAttachmentSlots()[slotName]
+    atts = atts or self:GetSlotAttachments()
+    local slots = self:SlotsFor(atts)
+    local slot = slots[slotName]
     if not slot then return false end
     if id == nil then return true end
-    atts = atts or self:GetSlotAttachments()
     if slot.RequiresSlot and not atts[slot.RequiresSlot] then return false end
-    if not self:SlotParentOK(slotName, id, atts) then return false end
+    if not self:SlotParentOK(slotName, id, atts, slots) then return false end
     if not (SandSwep and SandSwep.Attachments[id]) then return false end
 
     for _, allowed in ipairs(slot.Attachments or {}) do
@@ -197,12 +344,26 @@ function SWEP:SetSlotAttachment(slotName, id)
     local keepSlot, keepName = current and current.AttSlot, current and current.Name
     local atts = table.Copy(self:GetSlotAttachments())
     local prevMode = self:GetFireMode()
+    local before = self:SlotsFor(self:GetSlotAttachments())
 
     atts[slotName] = id
-    local parts = {}
-    for slot, att in pairs(atts) do
-        if self:SlotParentOK(slot, att, atts) then parts[#parts + 1] = slot .. "=" .. att end
+    self:PruneAttachments(atts)
+
+    if id then
+        for _ = 1, MAX_SLOT_DEPTH do
+            local slots, added = self:SlotsFor(atts), false
+            for name, slot in SortedPairs(slots) do
+                if slot.Dynamic and slot.Default and atts[name] == nil and not before[name] and self:CanAttach(name, slot.Default, atts) then
+                    atts[name] = slot.Default
+                    added = true
+                end
+            end
+            if not added then break end
+        end
     end
+
+    local parts = {}
+    for slot, att in pairs(atts) do parts[#parts + 1] = slot .. "=" .. att end
     table.sort(parts)
     self:SetAttData(table.concat(parts, ";"))
     hook.Run("SandSwep_AttachmentsChanged", self)
@@ -240,15 +401,45 @@ function SWEP:SetSlotAttachment(slotName, id)
     end
 end
 
+function SWEP:PruneAttachments(atts)
+    for _ = 1, MAX_SLOT_DEPTH * 2 do
+        local slots, changed = self:SlotsFor(atts), false
+        for slot, att in pairs(atts) do
+            local cfg = slots[slot]
+            local listed = cfg and not cfg.Dynamic
+            if cfg and cfg.Dynamic then
+                for _, allowed in ipairs(cfg.Attachments or {}) do
+                    if allowed == att then listed = true break end
+                end
+            end
+            if not listed or not self:SlotParentOK(slot, att, atts, slots) then
+                atts[slot] = nil
+                changed = true
+            end
+        end
+        if not changed then break end
+    end
+    return atts
+end
+
 function SWEP:ApplyLoadout(attStr, skinStr)
     local slots = self:GetAttachmentSlots()
-    local atts, want = {}, {}
+    local atts, want, done = {}, {}, {}
 
-    for slot, id in string.gmatch(attStr or "", "([%w_]+)=([%w_]+)") do
-        if slots[slot] and not slots[slot].Hidden then want[slot] = id end
-    end
-    for slot, id in pairs(want) do
-        if self:CanAttach(slot, id, want) then atts[slot] = id end
+    for slot, id in string.gmatch(attStr or "", "([%w_]+)=([%w_]+)") do want[slot] = id end
+    for _ = 1, MAX_SLOT_DEPTH + 1 do
+        local have, added = self:SlotsFor(atts), false
+        for slot, id in SortedPairs(want) do
+            local cfg = have[slot]
+            if not done[slot] and cfg then
+                done[slot] = true
+                if not cfg.Hidden and self:CanAttach(slot, id, want) then
+                    atts[slot] = id
+                    added = true
+                end
+            end
+        end
+        if not added then break end
     end
     for slotName, slot in pairs(slots) do
         if slot.Hidden then atts[slotName] = self:GetSlotAttachment(slotName) end
@@ -287,7 +478,7 @@ function SWEP:ApplyDefaultAttachments()
 
     for _, slotName in ipairs(names) do
         local slot = self:GetAttachmentSlots()[slotName]
-        if self:CanAttach(slotName, slot.Default) then self:SetSlotAttachment(slotName, slot.Default) end
+        if slot and self:CanAttach(slotName, slot.Default) then self:SetSlotAttachment(slotName, slot.Default) end
     end
 end
 
@@ -360,6 +551,10 @@ function SWEP:GetDesiredBodygroups()
         for name, value in pairs(malf) do groups[name] = value end
     end
 
+    if self.ChamberBodygroups and not self:GetMalfunctionKey() and self:IsChambered() then
+        for name, value in pairs(self.ChamberBodygroups) do groups[name] = value end
+    end
+
     return groups
 end
 
@@ -381,11 +576,12 @@ function SWEP:GetVMBodygroupList(vm)
     local cached = self._bgList
     local att, model, noMag = self:GetAttData(), vm:GetModel(), self:IsMagHidden()
     local malf = self:GetMalfunction()
+    local chambered = self.ChamberBodygroups and self:IsChambered() or false
     local belt = self.BeltBodygroup and self:GetBeltLinks() or 0
     local links = self.BeltLinksBodygroup and self:GetBeltLinksShown() or 0
 
     if cached and cached.att == att and cached.model == model and cached.noMag == noMag
-        and cached.belt == belt and cached.links == links and cached.malf == malf then
+        and cached.belt == belt and cached.links == links and cached.malf == malf and cached.chambered == chambered then
         return cached.list, cached.skin
     end
 
@@ -405,6 +601,7 @@ function SWEP:GetVMBodygroupList(vm)
         belt = belt,
         links = links,
         malf = malf,
+        chambered = chambered,
         list = list,
         skin = self:GetDesiredSkin(),
     }
@@ -508,6 +705,10 @@ function SWEP:GetStatMult(stat)
     for _, _, def in self:IterAttachments() do
         if def.Stats and def.Stats[stat] then mult = mult * def.Stats[stat] end
     end
+
+    local ref = self.GetAmmoReference and self:GetAmmoReference()
+    local refMult = ref and ref.Stats and ref.Stats[stat]
+    if refMult and refMult > 0 and self:GetAmmoDef() then mult = mult / refMult end
 
     local override = hook.Run("SandSwep_StatMult", self, stat, mult)
     if isnumber(override) then mult = override end
@@ -681,6 +882,45 @@ function SWEP:IsAttFolded(def)
     return false
 end
 
+local function ComposeSocket(a, b)
+    local out = {}
+    for row = 0, 2 do
+        local x, y, z, t = a[row * 4 + 1], a[row * 4 + 2], a[row * 4 + 3], a[row * 4 + 4]
+        out[row * 4 + 1] = x * b[1] + y * b[5] + z * b[9]
+        out[row * 4 + 2] = x * b[2] + y * b[6] + z * b[10]
+        out[row * 4 + 3] = x * b[3] + y * b[7] + z * b[11]
+        out[row * 4 + 4] = x * b[4] + y * b[8] + z * b[12] + t
+    end
+    return out
+end
+
+local function SlotSocket(wep, slotName, slot, depth)
+    local socket = not slot.Dynamic and slot.Socket or nil
+    if depth > 12 then return socket end
+    local parentSlot = slot.Parent and wep:GetAttachmentSlots()[slot.Parent]
+    local parentSocket = parentSlot and SlotSocket(wep, slot.Parent, parentSlot, depth + 1)
+    if parentSocket then
+        local parentId = wep:GetSlotAttachments()[slot.Parent] or parentSlot.Fallback
+        local parentDef = parentId and SandSwep.Attachments[parentId]
+        local rel = parentDef and parentDef.Sockets and parentDef.Sockets[slotName]
+        if not rel and slot.Dynamic then rel = slot.Socket end
+        if rel then socket = ComposeSocket(parentSocket, rel) end
+    end
+    return socket
+end
+
+local function SocketEyePos(wep, slotName, slot, sight)
+    local socket = SlotSocket(wep, slotName, slot, 0)
+    if not socket then return end
+
+    local eye = sight.Eye
+    local x = socket[1] * eye.x + socket[2] * eye.y + socket[3] * eye.z + socket[4]
+    local y = socket[5] * eye.x + socket[6] * eye.y + socket[7] * eye.z + socket[8]
+    local z = socket[9] * eye.x + socket[10] * eye.y + socket[11] * eye.z + socket[12]
+    local depth = sight.EyeDepth or -3.5
+    return Vector(x, sight.EyeFloor and math.max(depth, y) or depth, -z)
+end
+
 function SWEP:GetSights()
     local cache = self:AttCache()
     if cache.sights then return cache.sights end
@@ -709,10 +949,13 @@ function SWEP:GetSights()
             end
 
             local parentId = slot.Parent and self:GetSlotAttachments()[slot.Parent]
+            local eyePos = sight.Eye and not (override and override.Pos) and SocketEyePos(self, slotName, slot, sight)
             if sight.ParentPos and parentId and sight.ParentPos[parentId] then
                 entry.Pos = sight.ParentPos[parentId]
             elseif override and override.Pos then
                 entry.Pos = override.Pos
+            elseif eyePos then
+                entry.Pos = eyePos
             elseif ownPose then
                 entry.Pos = LensAlignedPos(ownPose, sight, slot, ownFamily)
             elseif pose then
@@ -1146,16 +1389,20 @@ function SWEP:GetSightMagnification(sight)
     return zoom.cur
 end
 
+local cvDebugZoom = CLIENT and CreateClientConVar("cl_sandswep_debug_zoom", "0", false, false, "Debug: remove the variable zoom limit", 0, 1)
+
 function SWEP:StepSightZoom(sight, dir)
+    if self.ZoomHandStep and self:ZoomHandStep(sight, dir) then return end
     local pip = sight.PIP
     self:GetSightMagnification(sight)
     local zoom = self._varZoom[sight.Name]
 
     local step = pip.Step or 1.25
-    local target = math.Clamp(zoom.target * step ^ dir, pip.Min, pip.Max)
+    local maxZoom = (cvDebugZoom and cvDebugZoom:GetBool()) and 1e6 or pip.Max
+    local target = math.Clamp(zoom.target * step ^ dir, pip.Min, maxZoom)
     if math.abs(target - pip.Min) < 0.05 then
         target = pip.Min
-    elseif math.abs(target - pip.Max) < 0.05 then
+    elseif maxZoom == pip.Max and math.abs(target - pip.Max) < 0.05 then
         target = pip.Max
     end
 

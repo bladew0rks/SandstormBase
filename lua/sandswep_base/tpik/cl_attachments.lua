@@ -61,11 +61,11 @@ local function build(wep, tpik, state)
             ent:SetSkin(wep:GetAttachmentSkin(slotName, def) or 0)
             if SandSwep.ApplyAttScale then SandSwep.ApplyAttScale(ent, def) end
             if SandSwep.ApplyAttFold then SandSwep.ApplyAttFold(wep, ent, def) end
-            if SandSwep.ApplyAttRounds then SandSwep.ApplyAttRounds(ent, def) end
+            if SandSwep.ApplyAttRounds then SandSwep.ApplyAttRounds(ent, def, nil, wep) end
 
             local parentSlot = slots[slotName] and slots[slotName].Parent
             if parentSlot and not ent.SandTPIK_Offset then
-                children[#children + 1] = { ent, parentSlot }
+                children[#children + 1] = { ent, parentSlot, slots[slotName] }
             elseif not ent.SandTPIK_Offset then
                 ent:SetPos(tpik:GetPos())
                 ent:SetAngles(tpik:GetAngles())
@@ -78,13 +78,7 @@ local function build(wep, tpik, state)
     end
 
     for _, pair in ipairs(children) do
-        local ent, parent = pair[1], ents[pair[2]]
-        if IsValid(parent) then
-            ent:SetPos(parent:GetPos())
-            ent:SetAngles(parent:GetAngles())
-            ent:SetParent(parent)
-            ent:AddEffects(EF_BONEMERGE)
-        end
+        SandSwep.LinkAttachmentChild(pair[1], ents[pair[2]], pair[3])
     end
 
     local list = {}
@@ -153,6 +147,11 @@ function SANDTPIK.DrawAttachments(wep, tpik, state, flags)
         poseFlip(wep, ent, ent.SandTPIK_Def)
 
         local offset = ent.SandTPIK_Offset
+
+        if ent.SandSwepDynParent then
+            if SandSwep.PlaceDynamic(ent) then ent:DrawModel(flags) end
+            continue
+        end
 
         if not offset then
             if fresh then

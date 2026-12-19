@@ -8,6 +8,7 @@ local L = rtxlib.layout
 
 local UPDATE_INTERVAL = 1 / 60
 local MENU_LAYOUTS = { [1] = "classic", [2] = "bar" }
+local cvMenuToggle = CreateClientConVar("cl_sandswep_customize_toggle", "0", true, false, "Press the context menu key to open and close the customization menu", 0, 1)
 local cvMenuLayout = CreateClientConVar("cl_sandswep_customize_menu", "0", true, false, "Customization menu: 0 automatic, 1 classic, 2 strip", 0, 2)
 local GUN_SPAN, GUN_ALIGN = 0.64, 0.56
 local MENU_GUN_LENGTH = 34
@@ -150,9 +151,78 @@ local function LayoutFixed(item, w, h)
     } })
 end
 
+local SPIN_RATE, SPIN_PITCH, SPIN_SMOOTH, SPIN_TAP = 0.35, 65, 14, 4
+
+local function SpinRelease(self)
+    local spin = self.spin
+    if not spin or not spin.drag then return end
+
+    spin.drag = nil
+    self:MouseCapture(false)
+    self:SetCursor("arrow")
+    if spin.moved < SPIN_TAP then spin.tyaw, spin.tpitch = 0, 0 end
+end
+
+local function SpinUpdate(self)
+    local spin = self.spin
+    if not spin then return 0, 0 end
+
+    if spin.drag then
+        if not input.IsMouseDown(MOUSE_RIGHT) then
+            SpinRelease(self)
+        else
+            local mx, my = gui.MousePos()
+            local dx, dy = mx - spin.mx, my - spin.my
+            spin.mx, spin.my = mx, my
+            spin.moved = spin.moved + math.abs(dx) + math.abs(dy)
+            spin.tyaw = spin.tyaw - dx * SPIN_RATE
+            spin.tpitch = math.Clamp(spin.tpitch + dy * SPIN_RATE, -SPIN_PITCH, SPIN_PITCH)
+        end
+    end
+
+    local k = 1 - math.exp(-SPIN_SMOOTH * RealFrameTime())
+    spin.yaw = spin.yaw + (spin.tyaw - spin.yaw) * k
+    spin.pitch = spin.pitch + (spin.tpitch - spin.pitch) * k
+    if math.abs(spin.tyaw - spin.yaw) < 0.01 then spin.yaw = spin.tyaw end
+    if math.abs(spin.tpitch - spin.pitch) < 0.01 then spin.pitch = spin.tpitch end
+
+    return spin.yaw, spin.pitch
+end
+
+local function InstallGunSpin(frame)
+    frame.spin = { yaw = 0, pitch = 0, tyaw = 0, tpitch = 0, moved = 0 }
+
+    frame.OnMousePressed = function(self, code)
+        if code ~= MOUSE_RIGHT then return end
+
+        local hit = self.gunHit
+        local mx, my = self:CursorPos()
+        if not hit or math.abs(mx - hit.x) > hit.rx or my < hit.y0 or my > hit.y1 then return end
+
+        local spin = self.spin
+        spin.drag, spin.moved = true, 0
+        spin.mx, spin.my = gui.MousePos()
+        spin.tyaw, spin.tpitch = spin.yaw, spin.pitch
+        self:MouseCapture(true)
+        self:SetCursor("sizeall")
+    end
+
+    frame.OnMouseReleased = function(self, code)
+        if code == MOUSE_RIGHT then SpinRelease(self) end
+    end
+
+    local spinRemove = frame.OnRemove
+    frame.OnRemove = function(self)
+        if self.spin and self.spin.drag then self:MouseCapture(false) end
+        if spinRemove then spinRemove(self) end
+    end
+end
+
 local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
     local gun = preview.gun
     if not IsValid(gun) or not rect then return end
+
+    local spinYaw, spinPitch = SpinUpdate(self)
 
     local cfg = IsValid(wep) and wep.MenuCamera or {}
     local fov = cfg.FOV or 30
@@ -179,6 +249,16 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
     local camPos = target - camFwd * dist
     local ang = camFwd:Angle()
 
+    local pivot = preview.center
+    if fit then pivot = pivot + preview.fwd * fit.along + up * fit.up end
+    if spinYaw ~= 0 or spinPitch ~= 0 then
+        local spunAng = Angle(math.Clamp(ang.p + spinPitch, -89, 89), ang.y + spinYaw, ang.r)
+        local rel = WorldToLocal(camPos, angle_zero, pivot, ang)
+        camPos = LocalToWorld(rel, angle_zero, pivot, spunAng)
+        ang = spunAng
+        camFwd, camRight, up = ang:Forward(), ang:Right(), ang:Up()
+    end
+
     cam.Start3D(camPos, ang, fov, 0, 0, w, h, 4, 4096)
         render.SuppressEngineLighting(true)
         render.ResetModelLighting(0.32, 0.32, 0.34)
@@ -199,6 +279,11 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
         gun:DrawModel()
         for _, ent in pairs(preview.atts) do
             if not IsValid(ent) then continue end
+
+            if ent.SandSwepDynParent then
+                if SandSwep.PlaceDynamic(ent) then ent:DrawModel() end
+                continue
+            end
 
             if not ent.SandSwepOffset then
                 local parent = ent:GetParent()
@@ -221,6 +306,11 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
 
         render.SetLocalModelLights({})
         render.SuppressEngineLighting(false)
+
+        local pivotScreen = pivot:ToScreen()
+        local padY = rect.h * 0.1
+        self.gunHit = { x = self:ScreenToLocal(pivotScreen.x, pivotScreen.y), rx = GUN_SPAN * rect.w * 0.6,
+            y0 = rect.y - padY, y1 = rect.y + rect.h + padY }
 
         for name, group in pairs(self.groups) do
             local anchorPos = AnchorPos(preview, group.anchorSlot or name, group.slot)
@@ -371,6 +461,7 @@ local function DrawSummary(st)
     local slots = wep:GetAttachmentSlots()
     for _, row in ipairs(st.summary) do
         local slot, rect = slots[row.name], rects[row.id]
+        if not (slot and rect) then continue end
         local id = wep:GetSlotAttachment(row.name)
         local def = id and SandSwep.Attachments[id]
         local fallback = slot.Fallback and SandSwep.Attachments[slot.Fallback]
@@ -432,6 +523,7 @@ function SandSwep.OpenAttachMenu(wep)
         if IsValid(st.presetPanel) then st.presetPanel:Remove() end
         if menuRemove then menuRemove(self) end
     end
+    InstallGunSpin(frame)
 
     local layout = MENU_LAYOUTS[cvMenuLayout:GetInt()] or wep.CustomizeMenu
     if layout == "bar" then
@@ -479,6 +571,10 @@ end
 hook.Add("ContextMenuOpen", "SandSwep_AttachMenu", function()
     local wep = ActiveSandSwep()
     if not wep then return end
+    if cvMenuToggle:GetBool() and IsValid(menu) then
+        SandSwep.CloseAttachMenu()
+        return false
+    end
     if CustomizeBlocked(wep) then return false end
 
     SandSwep.OpenAttachMenu(wep)
@@ -486,6 +582,7 @@ hook.Add("ContextMenuOpen", "SandSwep_AttachMenu", function()
 end)
 
 hook.Add("OnContextMenuClose", "SandSwep_AttachMenu", function()
+    if cvMenuToggle:GetBool() then return end
     if IsValid(menu) and menu.pinned then return end
     SandSwep.CloseAttachMenu()
 end)

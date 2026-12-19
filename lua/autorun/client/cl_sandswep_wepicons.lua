@@ -25,6 +25,14 @@ local function DrawSelection(self, x, y, w, h, alpha)
     surface.DrawTexturedRect(x + (w - drawW) * 0.5, y + (h - drawH) * 0.5, drawW, drawH)
 end
 
+local function IsSand(class)
+    if not class then return false end
+    local stored = weapons.GetStored(class)
+    if stored and stored.SandSwepIcons ~= nil then return stored.SandSwepIcons end
+    if string.StartWith(class, "weapon_sand_") then return true end
+    return weapons.IsBasedOn(class, "weapon_sand_base")
+end
+
 local spawnIcons = {}
 
 local function SpawnIcon(class)
@@ -40,7 +48,7 @@ end
 local function Apply()
     for _, swep in ipairs(weapons.GetList()) do
         local class = swep.ClassName
-        if class and string.StartWith(class, "weapon_sand_") then
+        if IsSand(class) then
             local stored = weapons.GetStored(class)
             if stored then
                 if Icon(class) then stored.DrawWeaponSelection = DrawSelection end
@@ -50,7 +58,7 @@ local function Apply()
     end
 
     for class, entry in pairs(list.GetForEdit and list.GetForEdit("Weapon") or list.Get("Weapon")) do
-        if string.StartWith(class, "weapon_sand_") and SpawnIcon(class) then
+        if IsSand(class) and SpawnIcon(class) then
             entry.IconOverride = ICON_DIR .. "icon/" .. class
         end
     end

@@ -85,7 +85,7 @@ local function AddPreviewAttachments(preview, wep, gun)
         if wep.GetAttachmentSkin then ent:SetSkin(wep:GetAttachmentSkin(slotName, def)) end
         SandSwep.ApplyAttScale(ent, def)
         SandSwep.ApplyAttFold(wep, ent, def)
-        SandSwep.ApplyAttRounds(ent, def)
+        SandSwep.ApplyAttRounds(ent, def, nil, wep)
 
         local parentSlot = slots[slotName] and slots[slotName].Parent
         if parentSlot and not ent.SandSwepOffset then
@@ -111,11 +111,8 @@ local function AddPreviewAttachments(preview, wep, gun)
 
     for _, pair in ipairs(children) do
         local ent, parent = pair[1], preview.atts[pair[2]]
-        if IsValid(parent) then
-            ent:SetPos(parent:GetPos())
-            ent:SetAngles(parent:GetAngles())
-            ent:SetParent(parent)
-            ent:AddEffects(EF_BONEMERGE)
+        if SandSwep.LinkAttachmentChild(ent, parent, slots[pair[3]]) then
+            if ent.SandSwepDynParent then SandSwep.PlaceDynamic(ent) end
         else
             preview.atts[pair[3]] = nil
             ent:Remove()

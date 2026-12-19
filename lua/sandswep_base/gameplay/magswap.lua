@@ -47,8 +47,9 @@ function SWEP:GetMagSwapFrom()
     return from, self:GetNW2Int(NW_ROUNDS, 0)
 end
 
-local function SetName(def)
-    return def and def.AnimSet or "base"
+local function SetName(wep, def)
+    if not def then return "base" end
+    return (wep.AttAnimSets and def.ID and wep.AttAnimSets[def.ID]) or def.AnimSet or "base"
 end
 
 function SWEP:GetMagSwapSets()
@@ -62,7 +63,7 @@ function SWEP:GetMagSwapSets()
         if def.Slot == "magazine" then to = def break end
     end
 
-    local fromSet, toSet = SetName(from), SetName(to)
+    local fromSet, toSet = SetName(self, from), SetName(self, to)
     if fromSet == toSet then return end
     return fromSet, toSet, from
 end

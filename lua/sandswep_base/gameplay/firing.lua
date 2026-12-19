@@ -33,6 +33,23 @@ function SWEP:GetAmmoDef()
     return cache.ammoDef or nil
 end
 
+function SWEP:GetAmmoReference()
+    local id = self.AmmoReference
+    return id and SandSwep.Attachments[id] or nil
+end
+
+function SWEP:GetAmmoScale(key)
+    local ammo = self:GetAmmoDef()
+    local value = ammo and ammo[key]
+    if not value then return 1 end
+
+    local ref = self:GetAmmoReference()
+    local base = ref and ref[key]
+    if not base or base <= 0 then return 1 end
+
+    return value / base
+end
+
 function SWEP:GetTracerInterval(ammo)
     if ammo and ammo.Tracer then return ammo.Tracer end
     if self.TracerAmmo and not (ammo and ammo.TracerRounds) then return 0 end
@@ -98,7 +115,8 @@ function SWEP:GetCalibre()
     if not ballistics then return nil end
 
     local ammo = self:GetAmmoDef()
-    local name = ammo and ammo.Calibre or self.Calibre or ballistics.AmmoCalibres[self.Primary.Ammo] or "556x45"
+    local ref = self:GetAmmoReference()
+    local name = ammo and ammo.Calibre or ref and ref.Calibre or self.Calibre or ballistics.AmmoCalibres[self.Primary.Ammo] or "556x45"
 
     return ballistics.Calibres[name] or ballistics.Calibres["556x45"]
 end
@@ -108,7 +126,7 @@ function SWEP:GetMuzzleVelocity()
     local ammo = self:GetAmmoDef()
     local speed = self.MuzzleVelocity or def.Velocity
 
-    return speed * (ammo and ammo.VelocityMult or 1) * self:GetStatMult("Velocity")
+    return speed * (ammo and ammo.VelocityMult or 1) * self:GetAmmoScale("MuzzleVelocity") * self:GetStatMult("Velocity")
 end
 
 function SWEP:UsesBallistics(numBullets)
@@ -410,7 +428,7 @@ function SWEP:ShootBullet(damage, numBullets, aimcone, ammoType, force, tracer)
     bullet.Tracer = tracer or 5
     bullet.TracerName = nil
     bullet.Force = force or 1
-    bullet.Damage = damage * self:GetDamageMult() * self:GetStatMult("Damage")
+    bullet.Damage = damage * self:GetDamageMult() * self:GetStatMult("Damage") * self:GetAmmoScale("Damage")
     bullet.AmmoType = ammoType or self.Primary.Ammo
     bullet.Callback = nil
 
@@ -468,7 +486,7 @@ function SWEP:FireBallistic(owner, bullet, ammo)
     local every = self:GetTracerInterval(ammo)
     ballisticOpts.Def = self:GetCalibre()
     ballisticOpts.Speed = self:GetMuzzleVelocity() * UNITS_PER_METER
-    ballisticOpts.PenMult = (ammo and ammo.PenMult or 1) * (self.PenetrationMult or 1)
+    ballisticOpts.PenMult = (ammo and ammo.PenMult or 1) * self:GetAmmoScale("Penetration") * (self.PenetrationMult or 1)
     ballisticOpts.MinDamage = self.Primary.MinDamage
     ballisticOpts.Seed = seed
     ballisticOpts.Tracer = every > 0 and seed % every == 0

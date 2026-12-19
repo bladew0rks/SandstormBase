@@ -398,6 +398,9 @@ local function BipodSetupMove(wep, mv)
     end
 end
 
+local cvSprintReload = CreateConVar("sv_sandswep_sprint_reload", "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
+    "Keep reloading when a sprint starts (0 = sprinting cancels the reload)", 0, 1)
+
 function SWEP:PlaySprintTransition(sprinting, progress)
     if not self:UsesSprintAnims() or self:IsActionBusy() then return end
 
@@ -418,13 +421,18 @@ function SWEP:SetSprintState(sprinting)
     self:SetSprintChangeTime(CurTime())
     self:SetSprinting(sprinting)
 
+    local interrupted = false
     if sprinting then
         self:SetBurstLeft(0)
         self:SetAimToggled(false)
-        if self.SprintInterruptsReload and self:IsReloading() then self:InterruptReload() end
+        if self.SprintInterruptsReload and not cvSprintReload:GetBool() and self:IsReloading() then
+            self:InterruptReload()
+            interrupted = not self:IsReloading()
+        end
     end
 
     self:PlaySprintTransition(sprinting, progress)
+    if interrupted and not self:UsesSprintAnims() and not self:IsActionBusy() then self:PlayIdleAnim() end
 end
 
 function SWEP:ResetSprint()

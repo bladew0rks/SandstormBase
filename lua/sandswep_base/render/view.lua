@@ -765,7 +765,7 @@ local function VMKickSpring(wep, cfg, aimT)
         local dp = pitch * rotAim * firstKick * pmul
         local dy = yaw * rotAim * latAim * firstKick
         local dr = roll * rotAim * latAim * firstKick
-        local db = punch * posAim * firstKick * math.Rand(0.92, 1.08)
+        local db = punch * posAim * Lerp(aimT, 1, cfg.AimBackScale or 1) * firstKick * math.Rand(0.92, 1.08)
 
         local snap = cfg.Snap or 1
         local velBoost = cfg.AttackFreq or 1
@@ -1624,6 +1624,10 @@ hook.Add("HUDPaint", "SandSwep_CamDebug", function()
     local gripText = vm.SandSwepGripAlpha and string.format("grip layer %.2f", vm.SandSwepGripAlpha)
         or string.format("gripweight %.2f (off %s, on %s)", vm:LookupPoseParameter("gripweight") >= 0 and vm:GetPoseParameter("gripweight") or 0,
             mark("gripoff"), mark("gripon"))
+    if vm.SandSwepHandCurve then
+        local stale = vm.SandSwepHandWFrame ~= FrameNumber() and string.format(", stale %d frames", FrameNumber() - (vm.SandSwepHandWFrame or 0)) or ""
+        gripText = string.format("hand target %.2f (curve %.2f, %s%s)", vm.SandSwepHandW or 0, vm.SandSwepHandCurve, vm.SandSwepHandMode or "?", stale)
+    end
     local animText = string.format("frame: %.1f / %d   cycle %.3f   rate %.2f   %s",
         vm:GetCycle() * last, last, vm:GetCycle(), vm:GetPlaybackRate(), gripText)
     draw.SimpleTextOutlined(animText, "DermaDefault", ScrW() * 0.5, ScrH() * 0.3 + 32, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)

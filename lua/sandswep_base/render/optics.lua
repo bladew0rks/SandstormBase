@@ -310,7 +310,7 @@ local function UpdatePIPFov(wep, sight, lens, lensPos)
     local kick = wep.GetFOVKick and wep:GetFOVKick() or 0
     local worldHalf = math.atan(frac * math.tan(worldFov * 0.5) * (1 + kick))
     local lean = Lerp(wep:GetFocusProgress(), 1, wep.FocusZoom or 1)
-    wep._pipFov = math.Clamp(math.deg(worldHalf * 2) / wep:GetSightMagnification(sight) * lean, 0.5, 60)
+    wep._pipFov = math.Clamp(math.deg(worldHalf * 2) / wep:GetSightMagnification(sight) * lean, cvars.Bool("cl_sandswep_debug_zoom", false) and 1e-4 or 0.5, 60)
 end
 
 local function BeginLensStencil(sight, lens, lensPos, toEye, right, up, fwd)
@@ -417,13 +417,93 @@ local function DrawLensVignette(sight, lens, lensPos, pipVisible)
     DrawTexDisc(pos, facing:Right(), facing:Up(), radius, 0, 0, 0, math.Clamp(strength, 0, 1) * 255)
 end
 
-local function DrawReticle(reticle, lens, lensPos, fwd, up, right, alpha)
+local RETICLE_FEATHER_PX = 0.8
+local RETICLE_UNITS = 100
+local RETICLE_FLEX_BASE = 0.02
+local RETICLE_FLEX_MAX = 4
+local RETICLE_DEPTH = 1e-4
+local reticleEnts = {}
+local reticleBounds = Vector(4096, 4096, 4096)
+
+local reticleRetry, reticleWarned = {}, {}
+local cvDebugReticle = CreateClientConVar("cl_sandswep_debug_reticle", "0", false, false, "Debug: print reticle model sizing once a second", 0, 1)
+local reticleDebugAt = 0
+
+local function ReticleFail(path, why)
+    reticleRetry[path] = RealTime() + 5
+    if reticleWarned[path] then return end
+    reticleWarned[path] = true
+    MsgC(Color(255, 160, 60), "[SandSwep] reticle model " .. path .. " " .. why .. ", using the texture\n")
+end
+
+local function ReticleEnt(path)
+    local ent = reticleEnts[path]
+    if IsValid(ent) then return ent end
+    if (reticleRetry[path] or 0) > RealTime() then return end
+    if not file.Exists(path, "GAME") then return ReticleFail(path, "was not found") end
+    util.PrecacheModel(path)
+    ent = ClientsideModel(path, RENDERGROUP_TRANSLUCENT)
+    if not IsValid(ent) then return ReticleFail(path, "could not be created") end
+    ent:SetNoDraw(true)
+    ent:SetRenderBounds(-reticleBounds, reticleBounds)
+    local id = ent:GetFlexIDByName("inflate")
+    ent.SandSwepFlex = id and id >= 0 and id or nil
+    reticleEnts[path] = ent
+    return ent
+end
+
+local function DrawReticleMesh(wep, reticle, lens, lensPos, fwd, up, right, scale, r, g, b, a)
+    local ent = ReticleEnt(reticle.Mesh)
+    if not ent then return false end
+
+    local size = lens.Radius * scale
+    local origin = lensPos - fwd * 0.01
+    local dist = math.max(EyePos():Distance(origin), 0.01)
+    local halfTan = math.tan(math.rad(wep.ViewModelFOV or 62) * 0.5) * 0.75
+    local px = math.max(size / dist / halfTan * ScrH() * 0.5, 1)
+
+    local units = RETICLE_FEATHER_PX * RETICLE_UNITS / px
+    local weight = math.Clamp((units - RETICLE_FLEX_BASE) / RETICLE_FLEX_MAX, 0, 1)
+    if ent.SandSwepFlex then ent:SetFlexWeight(ent.SandSwepFlex, weight) end
+    if cvDebugReticle:GetBool() and RealTime() > reticleDebugAt then
+        reticleDebugAt = RealTime() + 1
+        print(string.format("[SandSwep] reticle %s: lens radius %.1f px, dist %.2f, size %.3f, fringe %.3f units, flex %s weight %.4f",
+            reticle.Mesh, px, dist, size, units, tostring(ent.SandSwepFlex), weight))
+    end
+
+    local k = size / RETICLE_UNITS
+    local mtx = Matrix({
+        { -up.x * k, right.x * k, fwd.x * RETICLE_DEPTH, 0 },
+        { -up.y * k, right.y * k, fwd.y * RETICLE_DEPTH, 0 },
+        { -up.z * k, right.z * k, fwd.z * RETICLE_DEPTH, 0 },
+        { 0, 0, 0, 1 },
+    })
+    ent:SetPos(origin)
+    ent:SetAngles(angle_zero)
+    ent:EnableMatrix("RenderMultiply", mtx)
+    ent:InvalidateBoneCache()
+
+    render.SetColorModulation(r / 255, g / 255, b / 255)
+    render.SetBlend(math.Clamp(a / 255, 0, 1))
+    ent:DrawModel()
+    render.SetBlend(1)
+    render.SetColorModulation(1, 1, 1)
+    return true
+end
+
+local function DrawReticle(wep, sight, reticle, lens, lensPos, fwd, up, right, alpha)
     local col = reticle.Color or color_white
     local r, g, b, a = col.r, col.g, col.b, (col.a or 255) * alpha
 
     if reticle.FillLens and lens.Radius then
         render.SetMaterial(Mat(reticle.Texture))
-        local size = lens.Radius * 2 * (reticle.Scale or 1)
+        local scale = reticle.Scale or 1
+        local pip = sight.PIP
+        if reticle.FFP and pip and pip.Min and pip.Min > 0 then
+            scale = scale * wep:GetSightMagnification(sight) / pip.Min
+        end
+        if reticle.Mesh and DrawReticleMesh(wep, reticle, lens, lensPos, fwd, up, right, scale, r, g, b, a) then return end
+        local size = lens.Radius * 2 * scale
         DrawQuad(lensPos - fwd * 0.01, right, up, size, size, r, g, b, a)
         return
     end
@@ -456,7 +536,7 @@ local function DrawLens(wep, sight, lens, lensPos, toEye, right, up, fwd, hasPIP
     end
 
     DrawLensVignette(sight, lens, lensPos, pipVisible)
-    if reticle and alpha > 0 then DrawReticle(reticle, lens, lensPos, fwd, up, right, alpha) end
+    if reticle and alpha > 0 then DrawReticle(wep, sight, reticle, lens, lensPos, fwd, up, right, alpha) end
 end
 
 function SWEP:DrawOpticOverlay(sight, aimT)

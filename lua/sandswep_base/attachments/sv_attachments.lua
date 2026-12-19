@@ -46,24 +46,31 @@ concommand.Add("sandswep_shuffle", function(ply)
     local wep = LoadoutWeapon(ply)
     if not wep then return end
 
-    local parts, skins = {}, {}
-    for slotName, slot in pairs(wep:GetAttachmentSlots()) do
-        if slot.Hidden then continue end
+    local parts, skins, atts, seen = {}, {}, {}, {}
+    for _ = 1, 9 do
+        local slots, grew = wep:SlotsFor(atts), false
+        for slotName, slot in SortedPairs(slots) do
+            if seen[slotName] or slot.Hidden then continue end
+            seen[slotName] = true
 
-        local options = {}
-        for _, id in ipairs(slot.Attachments or {}) do
-            if wep:CanAttach(slotName, id) then options[#options + 1] = id end
+            local options = {}
+            for _, id in ipairs(slot.Attachments or {}) do
+                if wep:CanAttach(slotName, id, atts) then options[#options + 1] = id end
+            end
+
+            if #options == 0 or math.random() >= 0.75 then continue end
+
+            local id = options[math.random(#options)]
+            atts[slotName] = id
+            grew = true
+            parts[#parts + 1] = slotName .. "=" .. id
+
+            local def = SandSwep.Attachments[id]
+            if def.Skins and #def.Skins > 1 then
+                skins[#skins + 1] = slotName .. "=" .. (math.random(#def.Skins) - 1)
+            end
         end
-
-        if #options == 0 or math.random() >= 0.75 then continue end
-
-        local id = options[math.random(#options)]
-        parts[#parts + 1] = slotName .. "=" .. id
-
-        local def = SandSwep.Attachments[id]
-        if def.Skins and #def.Skins > 1 then
-            skins[#skins + 1] = slotName .. "=" .. (math.random(#def.Skins) - 1)
-        end
+        if not grew then break end
     end
 
     ApplyAndSave(ply, wep, table.concat(parts, ";"), table.concat(skins, ";"))
@@ -73,11 +80,17 @@ concommand.Add("sandswep_resetatts", function(ply)
     local wep = LoadoutWeapon(ply)
     if not wep then return end
 
-    local parts = {}
-    for slotName, slot in pairs(wep:GetAttachmentSlots()) do
-        if slot.Default and wep:CanAttach(slotName, slot.Default) then
-            parts[#parts + 1] = slotName .. "=" .. slot.Default
+    local parts, atts = {}, {}
+    for _ = 1, 9 do
+        local grew = false
+        for slotName, slot in SortedPairs(wep:SlotsFor(atts)) do
+            if slot.Default and not atts[slotName] and wep:CanAttach(slotName, slot.Default, atts) then
+                atts[slotName] = slot.Default
+                parts[#parts + 1] = slotName .. "=" .. slot.Default
+                grew = true
+            end
         end
+        if not grew then break end
     end
 
     ApplyAndSave(ply, wep, table.concat(parts, ";"), "")

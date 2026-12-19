@@ -8,6 +8,7 @@ local L = rtxlib.layout
 
 local UPDATE_INTERVAL = 1 / 60
 local COL_HOVER = Color(COL_RED.r, COL_RED.g, COL_RED.b, 80)
+local COL_BADGE = Color(230, 228, 220, 42)
 local THUMB_FOV = 28
 local THUMB_FILL = 0.85
 local BUTTON_ORDER = { "presets", "shuffle", "reset" }
@@ -18,7 +19,7 @@ local MEASURE_W, MEASURE_H = 128, 64
 local MEASURE_FILL = 0.8
 local MEASURE_LOOSE = 0.45
 local THUMB_MARGIN = 1.08
-local GEO_FILE, GEO_VERSION = "sandswep_icon_geometry.json", 1
+local GEO_FILE, GEO_VERSION = "sandswep_icon_geometry.json", 2
 local MEASURE_GAP = 0.05
 local geometry = {}
 local geometryDirty, lastMeasure = false, 0
@@ -234,16 +235,34 @@ local function PlaceThumb(st, thumb)
         return
     end
 
+    local own = st.slots and st.slots[thumb.slot]
+    local parentEnt = own and own.Dynamic and st.preview.atts and st.preview.atts[own.Parent]
+    if IsValid(parentEnt) then
+        ent.SandSwepDynParent, ent.SandSwepDynSlot = parentEnt, own
+        SandSwep.PlaceDynamic(ent)
+        ent.SandSwepDynParent, ent.SandSwepDynSlot = nil, nil
+        return
+    end
+
     ent:SetupBones()
-    for bone = 0, ent:GetBoneCount() - 1 do
-        local gunBone = gun:LookupBone(ent:GetBoneName(bone) or "")
-        local own, target = ent:GetBoneMatrix(bone), gunBone and gun:GetBoneMatrix(gunBone)
-        if own and target and target:GetScale():LengthSqr() > 0.5 then
-            local pose = target * own:GetInverse()
-            ent:SetPos(pose:GetTranslation())
-            ent:SetAngles(pose:GetAngles())
-            return
+    local source, slotName = gun, thumb.slot
+    for _ = 1, 8 do
+        for bone = 0, ent:GetBoneCount() - 1 do
+            local srcBone = source:LookupBone(ent:GetBoneName(bone) or "")
+            local own, target = ent:GetBoneMatrix(bone), srcBone and source:GetBoneMatrix(srcBone)
+            if own and target and target:GetScale():LengthSqr() > 0.5 then
+                local pose = target * own:GetInverse()
+                ent:SetPos(pose:GetTranslation())
+                ent:SetAngles(pose:GetAngles())
+                return
+            end
         end
+
+        local slot = st.slots and st.slots[slotName]
+        slotName = slot and slot.Parent
+        source = slotName and st.preview.atts and st.preview.atts[slotName]
+        if not IsValid(source) then return end
+        source:SetupBones()
     end
 end
 
@@ -325,11 +344,154 @@ local function ClearThumbs()
     end
 end
 
+local ICON_SIZE, ICON_ASPECT, ICON_DIR, ICON_VERSION = 256, 1.7, "sandswep/icons", 1
+local ICON_LOADS = 8
+local icons = {}
+local iconsBroken = false
+local iconRT
+local cvIcons = CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachment menu icons from cached images", 0, 1)
+
+local function IconPath(st, slotName, id, skin)
+    local def = SandSwep.Attachments[id]
+    local model = def and def.Model or ""
+    local key = table.concat({ st.wep:GetClass(), slotName, id, skin, model, file.Time(model, "GAME") or 0, ICON_VERSION }, "|")
+    return key, ICON_DIR .. "/" .. util.CRC(key) .. ".png"
+end
+
+local function IconFor(st, slotName, id, skin)
+    if iconsBroken or not cvIcons:GetBool() then return end
+
+    local key, path = IconPath(st, slotName, id, skin)
+    local icon = icons[key]
+    if icon ~= nil then return icon or nil, key, path end
+
+    local frame = FrameNumber()
+    if st.iconFrame ~= frame then st.iconFrame, st.iconLoads = frame, 0 end
+    if st.iconLoads >= ICON_LOADS then return nil end
+    st.iconLoads = st.iconLoads + 1
+
+    icon = false
+    if file.Exists(path, "DATA") then
+        local mat = Material("data/" .. path, "smooth")
+        if mat and not mat:IsError() then icon = mat end
+    end
+    icons[key] = icon
+
+    return icon or nil, key, path
+end
+
+local function BakeIcon(st)
+    local job = st.iconJob
+    if not job then return end
+    st.iconJob = nil
+
+    local thumb, ent = job.thumb, job.thumb.ent
+    if not IsValid(ent) or icons[job.key] then return end
+
+    iconRT = iconRT or GetRenderTargetEx("sandswep_thumb_icon", ICON_SIZE, ICON_SIZE, RT_SIZE_LITERAL,
+        MATERIAL_RT_DEPTH_SEPARATE, 0, 0, IMAGE_FORMAT_RGBA8888)
+
+    local camFwd = (st.preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1))
+    local ang = camFwd:Angle()
+    local tan = ViewTans(1, 1)
+    local dist = math.max(thumb.sw * 0.5 / (tan * THUMB_FILL), thumb.sh * 0.5 * ICON_ASPECT / (tan * THUMB_FILL)) + thumb.depth * 0.5
+    local fwd, right, up = ang:Forward(), ang:Right(), ang:Up()
+    ent:SetSkin(job.skin)
+
+    render.PushRenderTarget(iconRT)
+    render.Clear(40, 40, 40, 0, true, true)
+    render.SetStencilEnable(true)
+    render.SetStencilWriteMask(255)
+    render.SetStencilTestMask(255)
+    render.SetStencilReferenceValue(1)
+    render.SetStencilCompareFunction(STENCIL_ALWAYS)
+    render.SetStencilPassOperation(STENCIL_REPLACE)
+    render.SetStencilFailOperation(STENCIL_KEEP)
+    render.SetStencilZFailOperation(STENCIL_KEEP)
+    cam.Start3D(thumb.center - camFwd * dist, ang, THUMB_FOV, 0, 0, ICON_SIZE, ICON_SIZE, 0.5, 4096)
+        render.SuppressEngineLighting(true)
+        render.ResetModelLighting(0.3, 0.3, 0.32)
+        render.SetLocalModelLights({
+            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(2.4, 2.3, 2.1), dir = (fwd - up * 0.7 + right * 0.5):GetNormalized() },
+            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(0.6, 0.65, 0.75), dir = (fwd - up * 0.2 - right * 0.9):GetNormalized() },
+        })
+        render.SetColorModulation(1, 1, 1)
+        render.SetBlend(1)
+        ent:DrawModel()
+        render.SetLocalModelLights({})
+        render.SuppressEngineLighting(false)
+    cam.End3D()
+
+    render.SetStencilCompareFunction(STENCIL_EQUAL)
+    render.SetStencilPassOperation(STENCIL_KEEP)
+    render.OverrideColorWriteEnable(true, false)
+    render.OverrideAlphaWriteEnable(true, true)
+    cam.Start2D()
+        surface.SetDrawColor(255, 255, 255, 255)
+        surface.DrawRect(0, 0, ICON_SIZE, ICON_SIZE)
+    cam.End2D()
+    render.OverrideColorWriteEnable(false, false)
+    render.OverrideAlphaWriteEnable(false, false)
+    render.SetStencilEnable(false)
+
+    render.CapturePixels()
+    local _, _, _, corner = render.ReadPixel(1, 1)
+    local solid = false
+    for y = math.floor(ICON_SIZE * 0.3), math.floor(ICON_SIZE * 0.7), 8 do
+        for x = 8, ICON_SIZE - 8, 8 do
+            local _, _, _, a = render.ReadPixel(x, y)
+            if a == nil or a > 200 then solid = true break end
+        end
+        if solid then break end
+    end
+    local good = solid and (corner or 0) < 16
+    local png = good and render.Capture({ format = "png", x = 0, y = 0, w = ICON_SIZE, h = ICON_SIZE, alpha = true })
+    render.PopRenderTarget()
+
+    if not png then
+        iconsBroken = true
+        measureLog["(icons)"] = string.format("bake failed on %s (corner alpha %s, solid %s), drawing live", job.key, tostring(corner), tostring(solid))
+        return
+    end
+
+    file.CreateDir(ICON_DIR)
+    file.Write(job.path, png)
+    local mat = Material("data/" .. job.path, "smooth")
+    if not mat or mat:IsError() then
+        iconsBroken = true
+        measureLog["(icons)"] = "could not load " .. job.path .. ", drawing live"
+        return
+    end
+
+    icons[job.key] = mat
+    measureLog["(icons)"] = "ok, last baked " .. job.key
+    local thumbKey = thumb.slot .. "|" .. thumb.id
+    if thumbs[thumbKey] == thumb then
+        ent:Remove()
+        thumbs[thumbKey] = nil
+    end
+end
+
+concommand.Add("sandswep_icons_clear", function()
+    for _, name in ipairs(file.Find(ICON_DIR .. "/*.png", "DATA") or {}) do file.Delete(ICON_DIR .. "/" .. name) end
+    icons, iconsBroken = {}, false
+    print("[sandswep] cleared cached attachment icons")
+end)
+
 local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     if not id then return false end
 
+    local icon, iconKey, iconPath = IconFor(st, slotName, id, skin or 0)
+    if icon then
+        surface.SetMaterial(icon)
+        surface.SetDrawColor(255, 255, 255, 255)
+        surface.DrawTexturedRect(x, y + math.Round((h - w) * 0.5), w, w)
+        return true
+    end
+
     local thumb = ThumbFor(st, slotName, id)
     if not thumb then return false end
+    if iconKey and not st.iconJob then st.iconJob = { thumb = thumb, skin = skin or 0, key = iconKey, path = iconPath } end
 
     local sx, sy = pnl:LocalToScreen(x, y)
     local ent = thumb.ent
@@ -445,17 +607,23 @@ local function Strip(parent, gap, step)
         self:InvalidateLayout(true)
         return true
     end
+    strip.GapBefore = function(self, i)
+        local item, prev = self.items[i], self.items[i - 1]
+        if not prev or item.tight or prev.tight then return 0 end
+        return self.gap
+    end
     strip.PerformLayout = function(self, w, h)
-        local total = -self.gap
-        for _, item in ipairs(self.items) do total = total + item:GetWide() + self.gap end
-        total = math.max(total, 0)
+        local total = 0
+        for i, item in ipairs(self.items) do total = total + self:GapBefore(i) + item:GetWide() end
         self.offset = math.Clamp(self.offset, 0, math.max(total - w, 0))
 
         local x = -self.offset
-        for _, item in ipairs(self.items) do
-            item:SetPos(math.Round(x), 0)
-            item:SetTall(h)
-            x = x + item:GetWide() + self.gap
+        for i, item in ipairs(self.items) do
+            x = x + self:GapBefore(i)
+            local inset = item.inset or 0
+            item:SetPos(math.Round(x), inset)
+            item:SetTall(h - inset)
+            x = x + item:GetWide()
         end
     end
 
@@ -484,7 +652,49 @@ local function SlotList(wep)
         return a < b
     end)
 
-    return list
+    local listed, kids = {}, {}
+    for _, name in ipairs(list) do listed[name] = true end
+    for _, name in ipairs(list) do
+        local parent = slots[name].Parent
+        if parent and listed[parent] then
+            kids[parent] = kids[parent] or {}
+            table.insert(kids[parent], name)
+        end
+    end
+
+    local out, depth = {}, {}
+    local function Emit(name, level)
+        out[#out + 1] = name
+        depth[name] = level
+        for _, kid in ipairs(kids[name] or {}) do Emit(kid, level + 1) end
+    end
+    for _, name in ipairs(list) do
+        local parent = slots[name].Parent
+        if not (parent and listed[parent]) then Emit(name, 0) end
+    end
+
+    return out, depth
+end
+
+local function OpenedSlots(st, slotName, id)
+    local out = {}
+    for _, kid in ipairs(st.wep.DynamicChildSlots and st.wep:DynamicChildSlots(slotName, id) or {}) do
+        local slot, count = kid[2], 0
+        for _, other in ipairs(slot.Attachments or {}) do
+            if SandSwep.Attachments[other] then count = count + 1 end
+        end
+        if count > 0 and not slot.Hidden then out[#out + 1] = { name = kid[1], label = slot.Name or slot.Key, order = slot.MenuOrder or 50, count = count } end
+    end
+    for name, slot in pairs(st.slots) do
+        local fits = not slot.Dynamic and slot.Parent == slotName and not slot.Hidden and slot.ParentFilter and slot.ParentFilter[id]
+        local count = fits and table.Count(fits) or 0
+        if count > 0 then out[#out + 1] = { name = name, label = slot.Name or name, order = slot.MenuOrder or 50, count = count } end
+    end
+    table.sort(out, function(a, b)
+        if a.order ~= b.order then return a.order < b.order end
+        return a.name < b.name
+    end)
+    return out
 end
 
 local function Fitted(wep, slotName)
@@ -552,13 +762,34 @@ end
 
 local function AddSlotTile(st, slotName)
     local wep, slot = st.wep, st.slots[slotName]
+    local child = (st.slotDepth and st.slotDepth[slotName] or 0) > 0
+    local inset = child and math.Round(10 * st.scale) or 0
+
+    if child then
+        local link = vgui.Create("DPanel")
+        link:SetWide(math.Round(8 * st.scale))
+        link.tight, link.inset = true, inset
+        link.Paint = function(self, w, h)
+            local bar = math.max(2, math.Round(2 * st.scale))
+            surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
+            surface.DrawRect(0, math.Round(h * 0.5 - bar * 0.5), w, bar)
+        end
+        st.strip:AddItem(link)
+    end
+
     local tile = vgui.Create("DButton")
     tile:SetText("")
-    tile:SetWide(st.tileW)
-    tile:SetTooltip(slot.Name or slotName)
+    tile:SetWide(child and math.Round(st.tileW * 0.84) or st.tileW)
+    tile.inset = inset
+    local parentSlot = child and st.slots[slot.Parent]
+    tile:SetTooltip(parentSlot and ((slot.Name or slotName) .. " (on the " .. string.lower(parentSlot.Name or slot.Parent) .. ")") or (slot.Name or slotName))
     tile.Paint = function(self, w, h)
         local id = wep:GetSlotAttachment(slotName)
         TilePaint(st, self, w, h, slotName, id, SlotSkin(wep, slotName), string.upper(slot.Name or slotName), id and "on", not id)
+        if child then
+            surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
+            surface.DrawRect(0, 0, w, math.max(2, math.Round(2 * st.scale)))
+        end
     end
     tile.DoClick = function() SelectSlot(st, slotName) end
     tile.DoRightClick = function() ClearSlot(st, slotName) end
@@ -633,6 +864,19 @@ local function AddOptionTile(st, slotName, id)
         return wep:GetAttachBlock(slotName, id)
     end
 
+    local opens = OpenedSlots(st, slotName, id)
+    local badge, adds
+    if #opens == 1 then
+        badge = "+ " .. string.upper(opens[1].label)
+    elseif #opens > 1 then
+        badge = "+" .. #opens .. " SLOTS"
+    end
+    if badge then
+        local parts = {}
+        for _, o in ipairs(opens) do parts[#parts + 1] = o.label .. " (" .. o.count .. " fit)" end
+        adds = "Adds: " .. table.concat(parts, ", ")
+    end
+
     tile.Think = function(self)
         if self.tick == frame.tick then return end
         self.tick = frame.tick
@@ -640,13 +884,34 @@ local function AddOptionTile(st, slotName, id)
         local reason = Blocked()
         if reason ~= self.blockReason then
             self.blockReason = reason
-            self:SetTooltip(reason or def.Name or false)
+            self:SetTooltip(reason or (adds and ((def.Name or id) .. "\n" .. adds)) or def.Name or false)
         end
     end
     tile.Paint = function(self, w, h)
         local on = wep:GetSlotAttachment(slotName) == id
         local state = on and "on" or (self.blockReason and "blocked")
         TilePaint(st, self, w, h, slotName, id, on and SlotSkin(wep, slotName) or 0, string.upper(def.Name or id), state, false)
+        if not badge then return end
+
+        local filled = false
+        if on then
+            for _, o in ipairs(opens) do
+                if wep:GetSlotAttachment(o.name) then filled = true break end
+            end
+        end
+        local scale = st.scale
+        local spacing, padX, tall = math.Round(2 * scale), math.Round(5 * scale), math.Round(18 * scale)
+        local text = Truncate(badge, "SandAtt_Small", spacing, w * 0.7)
+        local wide = SpacedWidth(text, "SandAtt_Small", spacing) + padX * 2
+        if filled then
+            surface.SetDrawColor(COL_RED.r, COL_RED.g, COL_RED.b, COL_RED.a)
+        else
+            surface.SetDrawColor(COL_BADGE)
+        end
+        local top = h - math.Round(24 * scale) - tall
+        surface.DrawRect(0, top, wide, tall)
+        DrawSpaced(text, "SandAtt_Small", padX, top + (tall - draw.GetFontHeight("SandAtt_Small")) * 0.5,
+            state == "blocked" and COL_OFF or COL_TEXT, spacing)
     end
     tile.DoClick = function()
         if Blocked() then
@@ -785,7 +1050,7 @@ function Internal.BuildBarMenu(st)
     local function Rebuild()
         Internal.BuildPreview(preview, wep)
         st.slots = wep:GetAttachmentSlots()
-        st.slotList = SlotList(wep)
+        st.slotList, st.slotDepth = SlotList(wep)
 
         local keep = {}
         for _, slotName in ipairs(st.slotList) do keep[slotName] = true end
@@ -817,6 +1082,7 @@ function Internal.BuildBarMenu(st)
 
         local attKey = wep:GetAttData() .. "|" .. (wep.GetAttSkins and wep:GetAttSkins() or "")
         if attKey ~= self.lastKey then Rebuild() end
+        BakeIcon(st)
 
         SolveBarLayout(st)
     end

@@ -65,7 +65,7 @@ function SWEP:GetDurabilityPercent()
 end
 
 function SWEP:InitDurability()
-    if not self:UsesMalfunctions() then return end
+    if CLIENT or not self:UsesMalfunctions() then return end
     self:SetDurability(math.Round(cvStart:GetFloat() * DURABILITY_SCALE))
 end
 
@@ -101,7 +101,7 @@ function SWEP:RollMalfunction()
     local chance = self:GetMalfunctionChance()
     if chance <= 0 then return MALF_NONE end
 
-    local seed = self:GetShotCount() + self:GetDurability() * 7
+    local seed = self:GetShotCount()
     if util.SharedRandom("sandswep_malf", 0, 1, seed) >= chance then return MALF_NONE end
 
     local weights, total, pool = Config(self, "Weights"), 0, {}
@@ -260,7 +260,11 @@ RegisterAction("firemodecheck", {
 RegisterAction("malfcheck", {
     Blocks = CHECK_BLOCKS,
     CanStart = CanCheck,
-    Start = function(wep) return PlayCheck(wep, "malf_check") end,
+    Start = function(wep)
+        local key = wep:GetMalfunctionKey()
+        local anim = key and "malf_check_" .. key
+        return PlayCheck(wep, (anim and wep:HasAnim(anim)) and anim or "malf_check")
+    end,
     Finish = function(wep) wep:SetMalfKnown(true) end,
 })
 

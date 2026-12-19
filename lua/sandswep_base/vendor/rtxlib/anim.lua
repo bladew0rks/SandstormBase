@@ -2,9 +2,10 @@ local ANIM = rtxlib.anim
 
 function ANIM.SequenceName(ent, seq)
     local model = ent:GetModel()
+    local count = ent:GetSequenceCount()
     local cache = ent.RTXLibSeqNames
-    if not cache or cache.model ~= model then
-        cache = { model = model }
+    if not cache or cache.model ~= model or cache.count ~= count then
+        cache = { model = model, count = count }
         ent.RTXLibSeqNames = cache
     end
 
@@ -12,7 +13,7 @@ function ANIM.SequenceName(ent, seq)
     local name = cache[seq]
     if not name then
         name = string.lower(ent:GetSequenceName(seq) or "")
-        cache[seq] = name
+        if name ~= "" and name ~= "unknown" then cache[seq] = name end
     end
 
     return name

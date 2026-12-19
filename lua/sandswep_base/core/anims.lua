@@ -34,7 +34,8 @@ local function AttachmentSetNames(wep)
     local from = wep:GetMagSwapAnimDef()
     for _, _, def in wep:IterAttachments() do
         if from and def.Slot == "magazine" then def = from end
-        if def.AnimSet then names[#names + 1] = def.AnimSet end
+        local set = (wep.AttAnimSets and def.ID and wep.AttAnimSets[def.ID]) or def.AnimSet
+        if set then names[#names + 1] = set end
     end
 
     return names
@@ -64,7 +65,7 @@ function SWEP:GetActiveAnimSets()
     last.attData, last.launcher, last.locked, last.deployed, last.swapDef = attData, launcher, locked, deployed, swapDef
 
     local key = attData
-        .. (swapDef and ("|from" .. tostring(swapDef.AnimSet)) or "")
+        .. (swapDef and ("|from" .. tostring(swapDef.ID)) or "")
         .. (launcher and "|gl" or "")
         .. (locked and "|e" or "")
         .. (deployed and "|d" or "")

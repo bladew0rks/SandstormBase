@@ -98,13 +98,22 @@ if CLIENT then
         if id and id >= 0 then ent:SetBodygroup(id, wep:IsAttFolded(def) and 1 or 0) end
     end
 
-    function SandSwep.ApplyAttRounds(ent, def, count)
+    function SandSwep.AttRoundsGroup(wep, def)
+        if not def then return end
+        local map = IsValid(wep) and wep.AttRoundsBodygroup
+        return (map and def.ID and map[def.ID]) or def.RoundsBodygroup
+    end
+
+    function SandSwep.ApplyAttRounds(ent, def, count, wep)
         if not def or not def.RoundsBodygroup or not IsValid(ent) then return end
 
+        local group = SandSwep.AttRoundsGroup(wep, def)
         local id = ent.SandSwepRoundsId
-        if id == nil then
-            id = ent:FindBodygroupByName(def.RoundsBodygroup) or -1
+        if id == nil or ent.SandSwepRoundsGroup ~= group then
+            id = ent:FindBodygroupByName(group) or -1
+            if id < 0 and group ~= def.RoundsBodygroup then id = ent:FindBodygroupByName(def.RoundsBodygroup) or -1 end
             ent.SandSwepRoundsId = id
+            ent.SandSwepRoundsGroup = group
         end
         if id < 0 then return end
 
@@ -119,6 +128,101 @@ if CLIENT then
         local scale = Matrix()
         scale:Scale(Vector(def.Scale, def.Scale, def.Scale))
         ent:EnableMatrix("RenderMultiply", scale)
+    end
+
+    local socketMats = setmetatable({}, { __mode = "k" })
+    local dynMat = Matrix()
+    local rootInv = {}
+    local parentMat = Matrix()
+
+    local function RootInverse(ent)
+        local model = ent:GetModel() or ""
+        local inv = rootInv[model]
+        if inv then return inv end
+
+        ent:SetPos(vector_origin)
+        ent:SetAngles(angle_zero)
+        ent:InvalidateBoneCache()
+        ent:SetupBones()
+        local b = ent:GetBoneMatrix(0)
+        if not b then return end
+        inv = b:GetInverseTR()
+        rootInv[model] = inv
+        return inv
+    end
+
+    function SandSwep.SocketMatrix(s)
+        local m = socketMats[s]
+        if m then return m end
+
+        m = Matrix({ { s[1], s[2], s[3], s[4] }, { s[5], s[6], s[7], s[8] }, { s[9], s[10], s[11], s[12] }, { 0, 0, 0, 1 } })
+        socketMats[s] = m
+        return m
+    end
+
+    function SandSwep.DynamicSocketWorld(parent, slot, out, depth)
+        if not IsValid(parent) or not slot then return end
+        depth = depth or 0
+        if parent.SandSwepDynParent and not SandSwep.PlaceDynamic(parent, depth + 1) then return end
+
+        local merged = parent:IsEffectActive(EF_BONEMERGE)
+        if slot.SocketBone and not merged then parent:SetupBones() end
+        local bone = slot.SocketBone and parent:LookupBone(slot.SocketBone)
+        local m = bone and parent:GetBoneMatrix(bone)
+        if m then
+            out:Set(m)
+            return out
+        end
+
+        m = nil
+        local base = parent:GetParent()
+        if IsValid(base) and merged then
+            local name = parent:GetBoneName(0)
+            local bi = name and base:LookupBone(name)
+            if bi then m = base:GetBoneMatrix(bi) end
+        elseif parent.SandSwepDynParent then
+            m = parentMat
+            m:Identity()
+            m:SetTranslation(parent:GetPos())
+            m:SetAngles(parent:GetAngles())
+            local inv = RootInverse(parent)
+            if inv then m = m * inv:GetInverseTR() end
+        end
+        m = m or parent:GetBoneMatrix(0)
+        if not m or not slot.Socket then return end
+        out:Set(m * SandSwep.SocketMatrix(slot.Socket))
+        return out
+    end
+
+    function SandSwep.PlaceDynamic(ent, depth)
+        depth = depth or 0
+        if depth > 12 then return false end
+
+        local m = SandSwep.DynamicSocketWorld(ent.SandSwepDynParent, ent.SandSwepDynSlot, dynMat, depth)
+        if not m then return false end
+        local inv = RootInverse(ent)
+        if inv then m = m * inv end
+
+        ent:SetPos(m:GetTranslation())
+        ent:SetAngles(m:GetAngles())
+        ent:InvalidateBoneCache()
+        ent:SetupBones()
+        return true
+    end
+
+    function SandSwep.LinkAttachmentChild(ent, parent, slot)
+        if not (IsValid(ent) and IsValid(parent)) then return false end
+
+        if slot and slot.Dynamic then
+            ent.SandSwepDynParent, ent.SandSwepDynSlot = parent, slot
+            return true
+        end
+
+        ent:SetPos(parent:GetPos())
+        ent:SetAngles(parent:GetAngles())
+        ent:SetParent(parent)
+        ent:AddEffects(EF_BONEMERGE)
+        return true
     end
 end
 

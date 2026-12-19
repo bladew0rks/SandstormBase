@@ -182,11 +182,12 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:CheckBox("Aim dot", "cl_sandswep_crosshair")
         panel:CheckBox("Hide default crosshair", "cl_sandswep_hide_crosshair")
         Combo(panel, "Customization menu", "cl_sandswep_customize_menu", { {"Automatic", "0"}, {"Classic", "1"}, {"Strip", "2"} })
+        panel:CheckBox("Toggle customization menu", "cl_sandswep_customize_toggle")
         panel:CheckBox("Custom spawnmenu tabs", "cl_sandswep_spawnmenu")
 
         ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
             "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair",
-            "cl_sandswep_customize_menu", "cl_sandswep_spawnmenu"})
+            "cl_sandswep_customize_menu", "cl_sandswep_customize_toggle", "cl_sandswep_spawnmenu"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_effects", "Effects", "", "", function(panel)
@@ -237,25 +238,28 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
             "cl_sandswep_fast_reload"})
     end)
 
-    spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_eft", "EFT", "", "", function(panel)
-        panel:Help("Keys")
+    local hasEFT = false
+    for _, swep in ipairs(weapons.GetList()) do
+        if swep.ClassName and string.StartWith(swep.ClassName, "weapon_eft_") then
+            hasEFT = true
+            break
+        end
+    end
+
+    if hasEFT then spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_eft", "EFT", "", "", function(panel)
         KeyRow(panel, "Inspect / fix malfunction", "cl_sandswep_key_inspect", "none", "cl_sandswep_key_inspect2")
         KeyRow(panel, "Chamber check", "cl_sandswep_key_chambercheck", "none", "cl_sandswep_key_chambercheck2")
         KeyRow(panel, "Fire mode check", "cl_sandswep_key_firemodecheck", "none", "cl_sandswep_key_firemodecheck2")
-        panel:ControlHelp("Tapping reload while jammed also checks, then clears the malfunction.")
         ResetButton(panel, {"cl_sandswep_key_inspect", "cl_sandswep_key_chambercheck", "cl_sandswep_key_firemodecheck",
             "cl_sandswep_key_inspect2", "cl_sandswep_key_chambercheck2", "cl_sandswep_key_firemodecheck2"})
 
-        panel:Help("Malfunctions (server)")
         panel:NumSlider("Malfunction chance multiplier", "sv_sandswep_malfunctions", 0, 10, 2)
-        panel:ControlHelp("0 turns malfunctions off.")
         panel:NumSlider("Durability wear multiplier", "sv_sandswep_durability_wear", 0, 10, 2)
         panel:NumSlider("Starting durability (%)", "sv_sandswep_durability_start", 1, 100, 0)
         panel:Button("Repair held weapon", "sandswep_repair")
         panel:Button("Jam held weapon (random)", "sandswep_malfunction")
-        panel:ControlHelp("The two buttons need admin or sv_cheats.")
         ResetButton(panel, {"sv_sandswep_malfunctions", "sv_sandswep_durability_wear", "sv_sandswep_durability_start"})
-    end)
+    end) end
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_server", "Server", "", "", function(panel)
         panel:ClearControls()
@@ -265,6 +269,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Crouch recoil multiplier", "sv_sandswep_crouch_recoil", 0, 1, 2)
         panel:NumSlider("Damage multiplier", "sv_sandswep_damage_mult", 0, 5, 2)
         panel:NumSlider("Reload speed multiplier", "sv_sandswep_reload_speed", 0.25, 3, 2)
+        panel:CheckBox("Don't cancel reload on sprint", "sv_sandswep_sprint_reload")
         panel:CheckBox("Free aim", "sv_sandswep_freeaim")
         panel:NumSlider("Free aim size", "sv_sandswep_freeaim_scale", 0, 3, 2)
         panel:CheckBox("Track individual magazines", "sv_sandswep_magazines")
@@ -274,7 +279,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Breached door respawn (s)", "sv_sandswep_breach_respawn", 0, 120, 0)
         if HasNVG() then panel:CheckBox("Allow night vision", "sv_sandswep_nvg_allow") end
 
-        ResetButton(panel, {"sv_sandswep_barrelbullets", "sv_sandswep_first_draw", "sv_sandswep_recoil_mult", "sv_sandswep_crouch_recoil", "sv_sandswep_reload_speed", "sv_sandswep_damage_mult",
+        ResetButton(panel, {"sv_sandswep_barrelbullets", "sv_sandswep_first_draw", "sv_sandswep_recoil_mult", "sv_sandswep_crouch_recoil", "sv_sandswep_reload_speed", "sv_sandswep_sprint_reload", "sv_sandswep_damage_mult",
             "sv_sandswep_freeaim", "sv_sandswep_freeaim_scale", "sv_sandswep_magazines",
             "sv_sandswep_session_loadouts", "sv_sandswep_shotgun_breach", "sv_sandswep_explosive_breach", "sv_sandswep_breach_respawn", "sv_sandswep_nvg_allow"})
     end)

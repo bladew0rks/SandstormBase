@@ -128,6 +128,8 @@ SWEP.MeleeHitFleshSound     = "Flesh.ImpactHard"
 -- Tables guns define stay nil here: SWEP inheritance would merge base lists into theirs
 SWEP.Anims                  = nil
 SWEP.AnimSets               = nil
+SWEP.AttAnimSets            = nil
+SWEP.AttRoundsBodygroup     = nil
 SWEP.AttachmentSlots        = nil
 
 SWEP.ReloadSpeed            = 1         -- playback multiplier for reload anims

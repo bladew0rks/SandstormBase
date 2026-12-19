@@ -147,7 +147,7 @@ function SWEP:UpdateVMAttachmentModels(vm)
 
         local parentSlot = slots[slotName] and slots[slotName].Parent
         if parentSlot and not ent.SandSwepOffset then
-            children[#children + 1] = { ent, parentSlot }
+            children[#children + 1] = { ent, parentSlot, slots[slotName] }
         elseif not ent.SandSwepOffset then
             ent:SetPos(vm:GetPos())
             ent:SetAngles(vm:GetAngles())
@@ -161,12 +161,7 @@ function SWEP:UpdateVMAttachmentModels(vm)
 
     for _, pair in ipairs(children) do
         local ent, parent = pair[1], self._vmAttEnts[pair[2]]
-        if IsValid(parent) then
-            ent:SetPos(parent:GetPos())
-            ent:SetAngles(parent:GetAngles())
-            ent:SetParent(parent)
-            ent:AddEffects(EF_BONEMERGE)
-        else
+        if not SandSwep.LinkAttachmentChild(ent, parent, pair[3]) then
             ent:SetNoDraw(true)
         end
     end
@@ -232,9 +227,20 @@ function SWEP:DrawVMAttachments(vm, active, aimT)
             ent.SandSwepSquash.s = 1
         end
 
-        PoseFlip(self, ent, ent.SandSwepDef)
+        local bg = active and active.Bodygroups and active.AttSlot == ent.SandSwepSlot and active.Bodygroups
+        if bg then
+            for name, value in pairs(bg) do
+                local index = ent:FindBodygroupByName(name)
+                if index >= 0 and ent:GetBodygroup(index) ~= value then ent:SetBodygroup(index, value) end
+            end
+        end
 
-        if ent.SandSwepOffset then
+        PoseFlip(self, ent, ent.SandSwepDef)
+        if self.PoseZoomRing then self:PoseZoomRing(ent) end
+
+        if ent.SandSwepDynParent then
+            if SandSwep.PlaceDynamic(ent) then ent:DrawModel() end
+        elseif ent.SandSwepOffset then
             if PlaceOffset(ent, vm, ent.SandSwepOffset) then ent:DrawModel() end
         else
             ent:DrawModel()

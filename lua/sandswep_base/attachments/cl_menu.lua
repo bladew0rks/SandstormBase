@@ -218,6 +218,38 @@ local function InstallGunSpin(frame)
     end
 end
 
+local function DrawPreviewParts(preview, gun)
+    gun:SetupBones()
+    gun:DrawModel()
+    for _, ent in pairs(preview.atts) do
+        if not IsValid(ent) then continue end
+
+        if ent.SandSwepDynParent then
+            if SandSwep.PlaceDynamic(ent) then ent:DrawModel() end
+            continue
+        end
+
+        if not ent.SandSwepOffset then
+            local parent = ent:GetParent()
+            if IsValid(parent) and parent ~= gun then parent:SetupBones() end
+            ent:SetupBones()
+            ent:DrawModel()
+            continue
+        end
+
+        local attOffset = ent.SandSwepOffset
+        local framePos, frameAng = SandSwep.OffsetFrame(gun, attOffset)
+        if not framePos then continue end
+
+        local attPos, attAng = LocalToWorld(attOffset.Pos or vector_origin, attOffset.Ang or angle_zero, framePos, frameAng)
+        ent:SetPos(attPos)
+        ent:SetAngles(attAng)
+        ent:SetupBones()
+        ent:DrawModel()
+    end
+end
+Internal.DrawPreviewParts = DrawPreviewParts
+
 local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
     local gun = preview.gun
     if not IsValid(gun) or not rect then return end
@@ -236,7 +268,7 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
     local camFwd = fwd:Cross(up)
     local aspectMul = (w / h) / (4 / 3)
     local halfTan = math.tan(math.rad(fov * 0.5)) * aspectMul
-    local gunLen = cfg.Length or math.max(MENU_GUN_LENGTH, (preview.length or MENU_GUN_LENGTH) * 0.8)
+    local gunLen = cfg.Length or math.max(MENU_GUN_LENGTH, (fit and fit.len or preview.length or MENU_GUN_LENGTH) * 0.8)
     local dist = gunLen / (2 * halfTan * GUN_SPAN * rect.w / w) * (cfg.Dist or 1)
     local visW = 2 * dist * halfTan
     local camRight = camFwd:Cross(up)
@@ -275,34 +307,7 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h, fit)
         render.SetColorModulation(1, 1, 1)
         render.SetBlend(1)
 
-        gun:SetupBones()
-        gun:DrawModel()
-        for _, ent in pairs(preview.atts) do
-            if not IsValid(ent) then continue end
-
-            if ent.SandSwepDynParent then
-                if SandSwep.PlaceDynamic(ent) then ent:DrawModel() end
-                continue
-            end
-
-            if not ent.SandSwepOffset then
-                local parent = ent:GetParent()
-                if IsValid(parent) and parent ~= gun then parent:SetupBones() end
-                ent:SetupBones()
-                ent:DrawModel()
-                continue
-            end
-
-            local attOffset = ent.SandSwepOffset
-            local framePos, frameAng = SandSwep.OffsetFrame(gun, attOffset)
-            if not framePos then continue end
-
-            local attPos, attAng = LocalToWorld(attOffset.Pos or vector_origin, attOffset.Ang or angle_zero, framePos, frameAng)
-            ent:SetPos(attPos)
-            ent:SetAngles(attAng)
-            ent:SetupBones()
-            ent:DrawModel()
-        end
+        DrawPreviewParts(preview, gun)
 
         render.SetLocalModelLights({})
         render.SuppressEngineLighting(false)

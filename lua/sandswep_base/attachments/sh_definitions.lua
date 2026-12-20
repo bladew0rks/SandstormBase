@@ -507,6 +507,18 @@ SandSwep.RegisterAttachment("muzzle_flash_akm", {
     FlashHider = true,
 })
 
+SandSwep.RegisterAttachment("muzzle_comp_308", {
+    Name = "Compensator", Slot = "muzzle",
+    Model = "models/weapons/sandswep/attachments/a_comp_308.mdl",
+    Stats = { RecoilLateral = 0.7, AimTime = 1.02 },
+})
+
+SandSwep.RegisterAttachment("muzzle_flash_308", {
+    Name = "Flash Hider", Slot = "muzzle",
+    Model = "models/weapons/sandswep/attachments/a_flash_308.mdl",
+    FlashHider = true,
+})
+
 SandSwep.RegisterAttachment("muzzle_clothwrapped", {
     Name = "Cloth-Wrapped Suppressor", Slot = "muzzle",
     Model = "models/weapons/sandswep/attachments/a_clothwrapped.mdl",
@@ -754,6 +766,13 @@ SandSwep.RegisterAttachment("mag_l96a1_10", {
     Name = "10rd Magazine", Slot = "magazine",
     Bodygroups = { mag = 1 },
     MagSize = 10,
+    Stats = { AimTime = 1.05 },
+})
+
+SandSwep.RegisterAttachment("mag_svd_15", {
+    Name = "15rd Magazine", Slot = "magazine",
+    Bodygroups = { Mag = 1 },
+    MagSize = 15,
     Stats = { AimTime = 1.05 },
 })
 

@@ -75,7 +75,7 @@ local function ReadbackWorks()
     return readback
 end
 
-local function MaskBounds(ent, center, ang, dist, step)
+local function MaskBounds(ent, center, ang, dist, step, draw)
     render.PushRenderTarget(MeasureTarget())
     render.Clear(255, 0, 255, 255, true, true)
     render.CapturePixels()
@@ -86,7 +86,7 @@ local function MaskBounds(ent, center, ang, dist, step)
         render.ResetModelLighting(1, 1, 1)
         render.SetColorModulation(1, 1, 1)
         render.SetBlend(1)
-        ent:DrawModel()
+        if draw then draw() else ent:DrawModel() end
         render.SuppressEngineLighting(false)
     cam.End3D()
 
@@ -109,8 +109,8 @@ local function MaskBounds(ent, center, ang, dist, step)
     return x0 - step * 0.5, y0 - step * 0.5, x1 + step * 0.5 + 1, y1 + step * 0.5 + 1, touch
 end
 
-local function FitMask(ent, center, ang, dist, step)
-    local x0, y0, x1, y1, touch = MaskBounds(ent, center, ang, dist, step)
+local function FitMask(ent, center, ang, dist, step, draw)
+    local x0, y0, x1, y1, touch = MaskBounds(ent, center, ang, dist, step, draw)
     if not x0 then return nil, y0 end
 
     local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
@@ -528,10 +528,14 @@ local GUN_WARMUP = 2
 local gunFits = {}
 
 local function GunFit(st)
-    local class = st.wep:GetClass()
-    local fit = gunFits[class]
-    if fit then return fit end
-    if FrameNumber() - st.born < GUN_WARMUP then return end
+    local key = st.wep:GetClass() .. "|" .. (st.wep.GetAttData and st.wep:GetAttData() or "")
+    local fit = gunFits[key]
+    if fit then
+        st.lastFit = fit
+        return fit
+    end
+    if st.fitKey ~= key then st.fitKey, st.fitBorn = key, FrameNumber() end
+    if FrameNumber() - math.max(st.born, st.fitBorn) < GUN_WARMUP then return st.lastFit end
 
     local preview = st.preview
     local gun = preview.gun
@@ -540,16 +544,19 @@ local function GunFit(st)
         gun:SetupBones()
         local fwd = preview.fwd or Vector(1, 0, 0)
         local tanH = ViewTans(MEASURE_W, MEASURE_H)
-        local center, sw, sh, box = FitMask(gun, preview.center, fwd:Cross(Vector(0, 0, 1)):Angle(), math.max(preview.length or 30, 20) / tanH, 1)
+        local span = math.max(preview.length or 30, 20) * 2
+        local center, sw, sh, box = FitMask(gun, preview.center, fwd:Cross(Vector(0, 0, 1)):Angle(), span / tanH, 1, function() Internal.DrawPreviewParts(preview, gun) end)
         if center then
             local delta = center - preview.center
             fit.along, fit.up = delta:Dot(fwd), delta.z
-            measureLog["(gun) " .. class] = string.format("%s: %.1f x %.1f, shift %.1f %.1f", box, sw, sh, fit.along, fit.up)
+            fit.len = sw * 1.05
+            measureLog["(gun) " .. key] = string.format("%s: %.1f x %.1f, shift %.1f %.1f", box, sw, sh, fit.along, fit.up)
         else
-            measureLog["(gun) " .. class] = "not measured (" .. tostring(sw) .. ")"
+            measureLog["(gun) " .. key] = "not measured (" .. tostring(sw) .. ")"
         end
     end
-    gunFits[class] = fit
+    gunFits[key] = fit
+    st.lastFit = fit
 
     return fit
 end

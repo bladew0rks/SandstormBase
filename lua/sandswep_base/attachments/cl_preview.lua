@@ -46,6 +46,14 @@ local function CreatePreviewGun(wep)
         gun:ManipulateBoneScale(round, Vector(0, 0, 0))
     end
 
+    for _, pattern in ipairs(wep.PreviewHideBones or {}) do
+        for bone = 0, gun:GetBoneCount() - 1 do
+            if string.find(gun:GetBoneName(bone) or "", pattern) then
+                gun:ManipulateBoneScale(bone, Vector(0, 0, 0))
+            end
+        end
+    end
+
     gun:SetupBones()
 
     return gun
@@ -124,7 +132,8 @@ local function FramePreview(preview, gun)
     local points = {}
     for bone = 0, gun:GetBoneCount() - 1 do
         local name = gun:GetBoneName(bone) or ""
-        if string.StartWith(name, "b_wpn") or string.StartWith(name, "a_") or string.StartWith(name, "tag_") then
+        if (string.StartWith(name, "b_wpn") or string.StartWith(name, "a_") or string.StartWith(name, "tag_"))
+            and not gun:GetManipulateBoneScale(bone):IsZero() then
             local matrix = gun:GetBoneMatrix(bone)
             if matrix then points[#points + 1] = { bone = bone, pos = matrix:GetTranslation() } end
         end

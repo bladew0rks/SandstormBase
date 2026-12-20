@@ -114,7 +114,7 @@ local function PresetLabel(preset)
     for slot, id in string.gmatch(preset.att or "", "([%w_]+)=([%w_]+)") do
         local def = SandSwep.Attachments[id]
         if def then
-            if slot == "optic" then
+            if (slot == "optic" or def.Slot == "optic") and not optic then
                 optic = def.Name or id
             else
                 extra = extra + 1

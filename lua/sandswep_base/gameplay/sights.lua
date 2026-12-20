@@ -521,8 +521,10 @@ local function BaseBodygroups(wep)
 
     for name, value in pairs(wep.Bodygroups or {}) do groups[name] = value end
 
-    for _, _, def, slot in wep:IterAttachments() do
-        for name, value in pairs(slot.Bodygroups or {}) do groups[name] = value end
+    for _, id, def, slot in wep:IterAttachments() do
+        if not (slot.BodygroupsExcept and slot.BodygroupsExcept[id]) then
+            for name, value in pairs(slot.Bodygroups or {}) do groups[name] = value end
+        end
         if slot.GripBodygroups and def.AnimSet and def.AnimSet ~= "gl" then
             for name, value in pairs(slot.GripBodygroups) do groups[name] = value end
         end
@@ -539,6 +541,11 @@ function SWEP:GetDesiredBodygroups()
 
     if self.MagOutBodygroups and self:IsMagHidden() then
         for name, value in pairs(self.MagOutBodygroups) do groups[name] = value end
+    end
+
+    if self.EmptyBodygroups and self:Clip1() <= 0 and not self:IsReloading()
+        and CurTime() > self:GetNextPrimaryFire() + (self.EmptyBodygroupsDelay or 0) then
+        for name, value in pairs(self.EmptyBodygroups) do groups[name] = value end
     end
 
     if self.BeltBodygroup then
@@ -876,8 +883,13 @@ end
 function SWEP:IsAttFolded(def)
     if not (def and def.FoldWhen) then return false end
     local atts = self:GetSlotAttachments()
+    local slots = self:GetAttachmentSlots()
     for _, slotName in ipairs(def.FoldWhen) do
         if atts[slotName] then return true end
+        for name in pairs(atts) do
+            local slot = slots[name]
+            if slot and slot.Dynamic and slot.Key == slotName and slot.Owner ~= nil and name ~= slotName then return true end
+        end
     end
     return false
 end

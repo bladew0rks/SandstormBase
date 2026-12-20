@@ -240,7 +240,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
 
     local hasEFT = false
     for _, swep in ipairs(weapons.GetList()) do
-        if swep.ClassName and string.StartWith(swep.ClassName, "weapon_eft_") then
+        if swep.ClassName and string.StartWith(swep.ClassName, "weapon_eft_") and weapons.IsBasedOn(swep.ClassName, "weapon_sand_base") then
             hasEFT = true
             break
         end

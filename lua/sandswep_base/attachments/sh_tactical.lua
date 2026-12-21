@@ -75,7 +75,6 @@ hook.Add("PreRegisterSWEP", "SandSwep_TracerAmmo", function(swep)
         Name = "Ammo",
         NoneName = "Ball",
         Attachments = { "ammo_tracer" },
-        MenuAnchor = "b_wpn",
     }
     swep.TracerAmmo = true
 end)

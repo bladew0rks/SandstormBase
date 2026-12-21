@@ -21,7 +21,7 @@ local MEASURE_LOOSE = 0.45
 local THUMB_MARGIN = 1.08
 local GEO_FILE, GEO_VERSION = "sandswep_icon_geometry.json", 3
 local MEASURE_GAP = 0.05
-local VIEW_STEPS = 8
+local VIEW_STEPS, VIEW_SNAP = 8, 4
 local geometry, views = {}, {}
 local geometryDirty, lastMeasure = false, 0
 
@@ -49,8 +49,8 @@ local function ViewKey(st, ent)
     local fwd, up = ent:GetForward(), ent:GetUp()
     local parts = {}
     for i, axis in ipairs({ ang:Forward(), ang:Right(), ang:Up() }) do
-        parts[i] = math.Round(fwd:Dot(axis) * VIEW_STEPS) + 0
-        parts[i + 3] = math.Round(up:Dot(axis) * VIEW_STEPS) + 0
+        parts[i] = math.Round(fwd:Dot(axis) * VIEW_STEPS / VIEW_SNAP) * VIEW_SNAP + 0
+        parts[i + 3] = math.Round(up:Dot(axis) * VIEW_STEPS / VIEW_SNAP) * VIEW_SNAP + 0
     end
     return table.concat(parts, ",")
 end
@@ -343,9 +343,7 @@ local function ThumbFor(st, slotName, id)
         PlaceThumb(st, thumb)
         thumb.placed, thumb.born = true, frame
         thumb.view = ViewKey(st, thumb.ent)
-
-        local viewKey = st.wep:GetClass() .. "|" .. key
-        if views[viewKey] ~= thumb.view then views[viewKey], geometryDirty = thumb.view, true end
+        if views[key] ~= thumb.view then views[key], geometryDirty = thumb.view, true end
         return
     end
 
@@ -370,8 +368,8 @@ local iconsBroken = false
 local iconRT
 local cvIcons = CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachment menu icons from cached images", 0, 1)
 
-local function IconPath(st, slotName, id, skin)
-    local view = views[st.wep:GetClass() .. "|" .. slotName .. "|" .. id]
+local function IconPath(slotName, id, skin)
+    local view = views[slotName .. "|" .. id]
     if not view then return end
 
     local def = SandSwep.Attachments[id]
@@ -383,7 +381,7 @@ end
 local function IconFor(st, slotName, id, skin)
     if iconsBroken or not cvIcons:GetBool() then return end
 
-    local key, path = IconPath(st, slotName, id, skin)
+    local key, path = IconPath(slotName, id, skin)
     if not key then return end
 
     local icon = icons[key]

@@ -8,9 +8,10 @@ ENT.Model       = "models/weapons/sandswep/projectiles/40mm.mdl"
 
 ENT.Damage      = 150
 ENT.Radius      = 312.5
-ENT.ArmDistance = 262       -- 5 m (1 m = 52.49 units)
+ENT.ArmDistance = 262
 ENT.DudDamage   = 35
 ENT.LifeTime    = 12
+ENT.AntiVehicle = "grenade"
 
 if CLIENT then
     function ENT:Draw()
@@ -56,7 +57,7 @@ function ENT:Think()
     return true
 end
 
-function ENT:Explode(pos, normal)
+function ENT:Explode(pos, normal, hitEnt, force)
     if self.Done then return end
     self.Done = true
     local attacker = IsValid(self.Attacker) and self.Attacker or self
@@ -66,6 +67,7 @@ function ENT:Explode(pos, normal)
     ed:SetMagnitude(1) ed:SetScale(1) ed:SetRadius(self.Radius)
     util.Effect("Explosion", ed, true, true)
     util.Decal("Scorch", pos + (normal or vector_up) * 4, pos - (normal or vector_up) * 8, self)
+    if IsValid(hitEnt) then SandSwep.HitVehicle(self, hitEnt, attacker, pos, force) end
     util.BlastDamage(self, attacker, pos + (normal or vector_up) * 2, self.Radius, self.Damage)
     util.ScreenShake(pos, 6, 140, 0.8, self.Radius * 2.5)
     self:Remove()
@@ -75,8 +77,9 @@ function ENT:PhysicsCollide(data, phys)
     if self.Done then return end
     local travelled = data.HitPos:Distance(self.StartPos or data.HitPos)
     if not self.Dud and travelled >= self.ArmDistance then
-        local pos, normal = data.HitPos, -data.HitNormal
-        timer.Simple(0, function() if IsValid(self) then self:Explode(pos, normal) end end)
+        local pos, normal, hitEnt = data.HitPos, -data.HitNormal, data.HitEntity
+        local force = data.OurOldVelocity * 20
+        timer.Simple(0, function() if IsValid(self) then self:Explode(pos, normal, hitEnt, force) end end)
         return
     end
     if not self.Dud then

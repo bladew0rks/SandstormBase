@@ -19,7 +19,14 @@ local MARK_FIELDS = {
     roundin = "RoundIn",
 }
 local BOLT_ANIMS = { cycle = true, iron_cycle = true, iron_cycle_optic = true }
-local MUZZLE_EVENTS = { [5001] = true, [5011] = true, [5021] = true, [5031] = true }
+local MUZZLE_EVENTS = { [21] = true, [5001] = true, [5011] = true, [5021] = true, [5031] = true }
+
+local function AddNamedMuzzleEvent(name)
+    local id = util.GetAnimEventIDByName and util.GetAnimEventIDByName(name) or -1
+    if id > 0 then MUZZLE_EVENTS[id] = true end
+end
+
+AddNamedMuzzleEvent("AE_MUZZLEFLASH")
 
 local function Append(list, value)
     if value then list[#list + 1] = value end
@@ -173,8 +180,9 @@ end
 function SWEP:GetConventionEntry(name)
     local seqs = SandSwep.GetModelSequences(self.ViewModel)
 
-    if name == "gl_in" or name == "gl_out" then
-        local seq = LauncherSetName(self) .. (name == "gl_in" and "_in" or "_out")
+    local toggle, state = string.match(name, "^gl_(%a+)(.*)$")
+    if toggle == "in" or toggle == "out" then
+        local seq = LauncherSetName(self) .. "_" .. toggle .. state
         if seqs[seq] then return { Seq = seq } end
         return
     end

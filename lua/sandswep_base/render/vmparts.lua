@@ -368,8 +368,12 @@ end
 SandSwep.ClearParked = ClearParked
 
 function SWEP:GLRoundVisible(vm)
-    if not self:GetGLConfig() or self:GetGLLoaded() then return true end
+    local cfg = self:GetGLConfig()
+    if not cfg then return true end
+    if cfg.RoundParked and not self:GetGLMode() and not self:IsInAction("gltoggle") then return false end
+    if self:GetGLLoaded() then return true end
     if not self:IsInAction("glreload") then return false end
+    if cfg.RoundShow then return vm:GetCycle() >= cfg.RoundShow end
 
     local data = SandSwep.GetSequenceData(self.ViewModel, SandSwep.SequenceName(vm))
     local mark = data and data.marks and data.marks.glround

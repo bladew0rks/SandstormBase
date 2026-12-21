@@ -104,16 +104,17 @@ end
 
 if SERVER then function SWEP:EjectCasingClient() end end
 
-function SWEP:EjectLiveRound()
-    if not istable(self.LiveEjects) then return end
+function SWEP:EjectLiveRound(field)
+    field = field or "LiveEjects"
+    if not istable(self[field]) then return end
 
     if SERVER then
-        if game.SinglePlayer() then self:CallOnClient("EjectLiveRoundClient") end
+        if game.SinglePlayer() then self:CallOnClient("EjectLiveRoundClient", field) end
         return
     end
 
     if not IsFirstTimePredicted() then return end
-    self:EjectLiveRoundClient()
+    self:EjectLiveRoundClient(field)
 end
 
 if SERVER then function SWEP:EjectLiveRoundClient() end end

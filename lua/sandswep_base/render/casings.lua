@@ -53,8 +53,8 @@ local function GetEjects(wep)
 end
 
 function SWEP:PrecacheShells()
-    for _, spec in ipairs(GetEjects(self) or {}) do
-        SandSwep.WarmModel(spec.Model)
+    for _, list in ipairs({ GetEjects(self) or {}, self.EmptyEjects or {} }) do
+        for _, spec in ipairs(list) do SandSwep.WarmModel(spec.Model) end
     end
 end
 
@@ -169,13 +169,14 @@ function SWEP:EjectCasingClient()
     pending[#pending + 1] = { wep = self, t = CurTime() }
 end
 
-function SWEP:EjectLiveRoundClient()
-    if not cvShells:GetBool() or not istable(self.LiveEjects) then return end
+function SWEP:EjectLiveRoundClient(field)
+    local ejects = self[field]
+    if not cvShells:GetBool() or not istable(ejects) then return end
 
     local owner = self:GetOwner()
     if not IsValid(owner) or owner ~= LocalPlayer() or owner:ShouldDrawLocalPlayer() then return end
 
-    pending[#pending + 1] = { wep = self, t = CurTime(), ejects = self.LiveEjects }
+    pending[#pending + 1] = { wep = self, t = CurTime(), ejects = ejects }
 end
 
 local lastFrame

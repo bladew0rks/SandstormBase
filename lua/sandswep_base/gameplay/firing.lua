@@ -249,6 +249,10 @@ function SWEP:FireShot()
     self:SetClip1(self:Clip1() - 1)
 
     if not self:IsBoltAction() then self:EjectCasing() end
+    if self:Clip1() <= 0 then
+        if self.EmptySound then self:EmitSound(self.EmptySound) end
+        self:EjectLiveRound("EmptyEjects")
+    end
 
     self:ApplyShotWear()
     if malf > 0 and self:Clip1() > 0 then self:SetMalfunctionState(malf) end

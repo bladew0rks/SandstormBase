@@ -316,7 +316,7 @@ function SWEP:CanAttach(slotName, id, atts)
 
     for _, allowed in ipairs(slot.Attachments or {}) do
         if allowed == id then
-            if self:GetAttachBlock(slotName, id) ~= nil then return false end
+            if self:GetAttachBlock(slotName, id, atts) ~= nil then return false end
             return hook.Run("SandSwep_CanAttach", self, slotName, id) ~= false
         end
     end
@@ -324,8 +324,25 @@ function SWEP:CanAttach(slotName, id, atts)
     return false
 end
 
-function SWEP:GetAttachBlock(slotName, id)
+local function ExcludedBy(def, slotName)
+    local excludes = def and def.ExcludesSlots
+    return excludes and excludes[slotName]
+end
+
+function SWEP:GetAttachBlock(slotName, id, atts)
     local def = id and SandSwep.Attachments[id]
+
+    if id then
+        for other, otherId in pairs(atts or self:GetSlotAttachments()) do
+            if other ~= slotName then
+                local otherDef = SandSwep.Attachments[otherId]
+                if ExcludedBy(def, other) or ExcludedBy(otherDef, slotName) then
+                    return "Doesn't fit together with " .. (otherDef and otherDef.Name or "another attachment")
+                end
+            end
+        end
+    end
+
     local slot = self:GetAttachmentSlots()[slotName]
 
     for _, need in ipairs({ slot and slot.RequiresAttachment, def and def.RequiresAttachment }) do
@@ -581,13 +598,9 @@ function SWEP:GetDesiredSkin()
 end
 
 function SWEP:IsEmptyBodygroupShown()
-    if self.EmptyBodygroups == nil then return false end
-    if self:Clip1() > 0 or self:IsReloading() then
-        self._emptyAt = nil
-        return false
-    end
-    self._emptyAt = self._emptyAt or self:GetNextPrimaryFire()
-    return CurTime() > self._emptyAt + (self.EmptyBodygroupsDelay or 0)
+    if self.EmptyBodygroups == nil or self:Clip1() > 0 then return false end
+    if self:GetGLMode() or self:IsInAction("gltoggle") then return false end
+    return not self:IsReloading() or (self:GetReloadEmpty() and self:GetReloadAnimTime() < self.EmptyBodygroupsHold)
 end
 
 function SWEP:GetVMBodygroupList(vm)

@@ -75,7 +75,7 @@ FX.Weapons = {
     weapon_sand_svd = { fp = { "ps_muzzleflash_mosin_01" }, tp = { "ps_muzzleflash_rifle_tp_01" }, supp = LARGE },
     weapon_sand_m82 = { fp = { "ps_muzzleflash_m82_01" }, tp = { "ps_muzzleflash_rifle_antimaterial_tp_01" }, supp = LARGE },
     weapon_sand_m99 = { fp = { "ps_muzzleflash_m82_01" }, tp = { "ps_muzzleflash_rifle_antimaterial_tp_01" }, supp = LARGE },
-    weapon_sand_at4 = { fp = { "ps_muzzleflash_rpg_01" }, tp = { "ps_muzzleflash_rpg_tp_01" } },
+    weapon_sand_at4 = { fp = { "ps_muzzleflash_carlg_01" }, tp = { "ps_muzzleflash_rpg_tp_01" } },
     weapon_sand_maaws = { fp = { "ps_muzzleflash_carlg_01" }, tp = { "ps_muzzleflash_rpg_tp_01" } },
     weapon_sand_pzf3 = { fp = { "ps_muzzleflash_carlg_01" }, tp = { "ps_muzzleflash_rpg_tp_01" } },
     weapon_sand_m79 = { fp = { "ps_muzzleflash_grenadelauncher_01" }, tp = { "ps_muzzleflash_rifle_starshaped_tp_01" } },

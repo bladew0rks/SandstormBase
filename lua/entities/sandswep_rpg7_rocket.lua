@@ -7,15 +7,16 @@ ENT.Spawnable   = false
 ENT.Model       = "models/weapons/w_missile_launch.mdl"
 
 ENT.Damage      = 380
-ENT.Radius      = 340       -- ~6.5 m
-ENT.ArmDistance = 262       -- 5 m
+ENT.Radius      = 340
+ENT.ArmDistance = 262
 ENT.DudDamage   = 90
-ENT.LaunchSpeed = 2400      -- ~46 m/s out of the tube
-ENT.MaxSpeed    = 5800      -- ~110 m/s with the sustainer
-ENT.Accel       = 9000      -- units/s^2 while the sustainer burns
+ENT.LaunchSpeed = 2400
+ENT.MaxSpeed    = 5800
+ENT.Accel       = 9000
 ENT.IgniteTime  = 0.08
 ENT.Gravity     = 320
 ENT.LifeTime    = 4.5
+ENT.AntiVehicle = "rocket"
 
 function ENT:SetupDataTables()
     self:NetworkVar("Float", 0, "IgniteAt")
@@ -153,7 +154,7 @@ function ENT:Explode(pos, normal, hitEnt)
     ed:SetMagnitude(1) ed:SetScale(1) ed:SetRadius(self.Radius)
     util.Effect("Explosion", ed, true, true)
     util.Decal("Scorch", pos + normal * 4, pos - normal * 8, self)
-    if IsValid(hitEnt) then
+    if IsValid(hitEnt) and not SandSwep.HitVehicle(self, hitEnt, attacker, pos, self.Vel * 20) then
         local dmg = DamageInfo()
         dmg:SetDamage(self.Damage * 0.6)
         dmg:SetDamageType(DMG_BLAST)

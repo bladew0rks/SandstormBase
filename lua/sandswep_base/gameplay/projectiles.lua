@@ -36,6 +36,77 @@ local function TossProp(owner, model, pos, ang, clearance, vel, spin)
     return prop
 end
 
+local CASING_SURFACE = {
+    [MAT_DIRT] = "dirt", [MAT_GRASS] = "dirt", [MAT_FOLIAGE] = "dirt", [MAT_SAND] = "dirt",
+    [MAT_SNOW] = "dirt", [MAT_SLOSH] = "dirt", [MAT_WOOD] = "wood", [MAT_METAL] = "metal",
+    [MAT_GRATE] = "metal", [MAT_VENT] = "metal", [MAT_COMPUTER] = "metal", [MAT_PLASTIC] = "carpet",
+}
+local TUBE_SURFACE = {
+    [MAT_DIRT] = "dirt", [MAT_GRASS] = "grass", [MAT_FOLIAGE] = "grass", [MAT_SAND] = "sand",
+    [MAT_SNOW] = "snow", [MAT_SLOSH] = "mud", [MAT_WOOD] = "wood", [MAT_METAL] = "solidmetal",
+    [MAT_GRATE] = "metalvent", [MAT_VENT] = "metalvent", [MAT_COMPUTER] = "solidmetal", [MAT_PLASTIC] = "carpet",
+}
+local TUBE_IMPACT = {
+    Path = "sandstorm/shared/tubedrop/launcher_%02d.ogg",
+    Count = 6,
+    Volume = 0.7,
+    Pitch = { 96, 104 },
+    SurfacePath = "sandstorm/shared/magdrop/surface_%s_%02d.ogg",
+    SurfaceCount = 6,
+    SurfaceVolume = 1,
+}
+local IMPACT_MIN_SPEED = 50
+local IMPACT_MAX_HITS = 4
+local IMPACT_HIT_GAP = 0.12
+
+local function SurfaceName(pos, filter, names, default)
+    if bit.band(util.PointContents(pos), CONTENTS_WATER) ~= 0 then return "water" end
+
+    local tr = util.TraceLine({
+        start = pos + Vector(0, 0, 4),
+        endpos = pos - Vector(0, 0, 12),
+        filter = filter,
+        mask = MASK_SOLID,
+    })
+    return tr.Hit and names[tr.MatType] or default
+end
+
+local function AddImpactSounds(prop, play)
+    local phys = prop:GetPhysicsObject()
+    if IsValid(phys) then phys:SetMaterial("gmod_silent") end
+
+    local hits, nextHit = 0, 0
+    prop:AddCallback("PhysicsCollide", function(ent, data)
+        local now = CurTime()
+        if data.Speed < IMPACT_MIN_SPEED or hits >= IMPACT_MAX_HITS or now < nextHit then return end
+
+        local strength = math.Clamp(data.Speed / 250, 0.2, 1) * (hits == 0 and 1 or 0.6)
+        hits, nextHit = hits + 1, now + IMPACT_HIT_GAP
+        play(ent, data.HitPos, strength)
+    end)
+end
+
+local function AddCasingImpact(prop, impact)
+    AddImpactSounds(prop, function(ent, pos, strength)
+        local surf = SurfaceName(pos, ent, CASING_SURFACE, "concrete")
+        local volume = impact.Volume * (impact.Gain and impact.Gain[surf] or 1) * strength
+
+        ent:EmitSound(string.format(impact.Path, surf, math.random(impact.Count)), impact.Level or 70,
+            math.random(impact.Pitch[1], impact.Pitch[2]), volume)
+    end)
+end
+
+local function AddTubeImpact(prop, impact)
+    AddImpactSounds(prop, function(ent, pos, strength)
+        local surf = SurfaceName(pos, ent, TUBE_SURFACE, "gravel")
+        local pitch = math.random(impact.Pitch[1], impact.Pitch[2])
+
+        ent:EmitSound(string.format(impact.Path, math.random(impact.Count)), 70, pitch, impact.Volume * strength)
+        ent:EmitSound(string.format(impact.SurfacePath, surf, math.random(impact.SurfaceCount)), 70, pitch,
+            impact.SurfaceVolume * strength)
+    end)
+end
+
 function SWEP:LauncherBlocksFire()
     if self:Clip1() > 0 and not self:IsChambered() then
         if not self:IsReloading() and not self:IsActionBusy() then self:ResumeStagedReload() end
@@ -193,6 +264,7 @@ function SWEP:ThrowTube()
     local prop = TossProp(owner, self.TubeModel, pos, ang, 6, right * 110 + fwd * 30 + Vector(0, 0, 40), 180)
     if not prop then return end
 
+    AddTubeImpact(prop, self.TubeImpact or TUBE_IMPACT)
     SafeRemoveEntityDelayed(prop, self.TubeLifetime)
 end
 
@@ -236,7 +308,11 @@ function SWEP:DropReloadCasing()
     local prop = TossProp(owner, casing.Model, pos, ang, 4, fwd * -50 + right * 40 - Vector(0, 0, 20), 120)
     if not prop then return end
 
-    if casing.Sound then prop:EmitSound(casing.Sound, 65) end
+    if casing.Impact then
+        AddCasingImpact(prop, casing.Impact)
+    elseif casing.Sound then
+        prop:EmitSound(casing.Sound, 65)
+    end
     SafeRemoveEntityDelayed(prop, casing.Lifetime or 30)
 end
 

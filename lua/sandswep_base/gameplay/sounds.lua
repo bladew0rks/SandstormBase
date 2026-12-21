@@ -5,7 +5,9 @@ local SOUNDSETS = { "reload", "reload_empty", "reload_quick", "reload_quick_empt
     "insert", "insert_end", "insert_clip", "insert_clip_rare", "tubeswap", "insert_tubeswap",
     "inspect", "checkchamber", "checkfiremode", "malf_check", "malf_fix_misfire", "malf_fix_feed", "malf_fix_shell",
     "malf_fix_softslide", "malf_fix_hardslide", "magswap",
-    "malf_check_misfire", "malf_check_feed", "malf_check_shell", "malf_check_softslide", "malf_check_hardslide" }
+    "malf_check_misfire", "malf_check_feed", "malf_check_shell", "malf_check_softslide", "malf_check_hardslide",
+    "gl_in_rifleempty", "gl_in_glempty", "gl_in_rifleempty_glempty",
+    "gl_out_rifleempty", "gl_out_glempty", "gl_out_rifleempty_glempty" }
 
 local SOUNDSET_ANIM = {
     reload = "reload", reload_empty = "reload_empty",
@@ -20,6 +22,8 @@ local SOUNDSET_ANIM = {
     malf_fix_softslide = "malf_fix_softslide", malf_fix_hardslide = "malf_fix_hardslide",
     malf_check_misfire = "malf_check_misfire", malf_check_feed = "malf_check_feed", malf_check_shell = "malf_check_shell",
     malf_check_softslide = "malf_check_softslide", malf_check_hardslide = "malf_check_hardslide",
+    gl_in_rifleempty = "gl_in_rifleempty", gl_in_glempty = "gl_in_glempty", gl_in_rifleempty_glempty = "gl_in_rifleempty_glempty",
+    gl_out_rifleempty = "gl_out_rifleempty", gl_out_glempty = "gl_out_glempty", gl_out_rifleempty_glempty = "gl_out_rifleempty_glempty",
 }
 
 local SOUNDSET_FALLBACK = {
@@ -180,7 +184,7 @@ local function PrecacheEvents(events)
 end
 
 local SOUND_FIELDS = {
-    "HolsterSound", "AimInSound", "AimOutSound", "FireModeSound", "SightSwitchSound",
+    "HolsterSound", "EmptySound", "AimInSound", "AimOutSound", "FireModeSound", "SightSwitchSound",
     "VariableZoomSoundIn", "VariableZoomSoundOut", "ShellSounds",
     "MeleeSwingSound", "MeleeHitWorldSound", "MeleeHitFleshSound",
 }

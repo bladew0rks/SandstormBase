@@ -1,5 +1,3 @@
--- Underbarrel grenade launcher
-
 function SWEP:GetGLDef()
     return (self:GetFeatureDef("GL"))
 end
@@ -44,6 +42,13 @@ function SWEP:GetGLReserve()
     return ammoType >= 0 and owner:GetAmmoCount(ammoType) or 0
 end
 
+function SWEP:GetGLToggleAnim(on)
+    local base = on and "gl_in" or "gl_out"
+    local anim = base .. (self:Clip1() <= 0 and "_rifleempty" or "") .. (self:GetGLLoaded() and "" or "_glempty")
+
+    return self:HasAnim(anim) and anim or base
+end
+
 function SWEP:ToggleGLMode()
     local ct = CurTime()
     local on = not self:GetGLMode()
@@ -53,12 +58,14 @@ function SWEP:ToggleGLMode()
     self:SetBurstLeft(0)
     self:SetGLMode(on)
 
-    local anim = on and "gl_in" or "gl_out"
+    local anim = self:GetGLToggleAnim(on)
     if self:HasAnim(anim) then
         local len = self:GetAnimLength(anim)
+        local cfg = self:GetGLConfig()
+        local commit = len * (cfg and cfg.ToggleCommit or 0.8)
         self:PlayAnim(anim)
-        self:BeginAction("gltoggle", len * 0.8)
-        self:SetNextPrimaryFire(ct + len * 0.8)
+        self:BeginAction("gltoggle", commit)
+        self:SetNextPrimaryFire(ct + commit)
         self:StartSoundSet(anim, len)
     else
         self:PlayIdleAnim()

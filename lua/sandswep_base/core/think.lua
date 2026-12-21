@@ -8,6 +8,7 @@ local cvFirstDraw = CreateConVar("sv_sandswep_first_draw", "1", bit.bor(FCVAR_AR
 function SWEP:Reload() end
 
 function SWEP:Think()
+    if self.Launcher and self:UpdateLauncher() then return end
     local owner = self:GetOwner()
     if not IsValid(owner) or not owner:IsPlayer() then return end
 
@@ -215,6 +216,7 @@ function SWEP:Deploy()
     self:SetIdleSince(ct)
 
     self:SetReloadResumePending(self.AutoResumeReload and self:GetReloadStage() ~= STAGE_NONE or false)
+    if self.Launcher then self:LauncherDeploy() end
     return true
 end
 

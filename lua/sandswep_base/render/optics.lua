@@ -550,12 +550,6 @@ function SWEP:DrawOpticOverlay(sight, aimT)
     self._opticFwd = fwd
     if hasPIP then UpdatePIPFov(self, sight, lens, lensPos) end
 
-    if self._nvPending then
-        self._nvPending = false
-        local nv = SandSwep.NVScope
-        if nv and nv.Process then nv.Process(pipRT) end
-    end
-
     local ok, err = pcall(DrawLens, self, sight, lens, lensPos, toEye, right, up, fwd, hasPIP, aimT)
     render.SetStencilEnable(false)
     render.OverrideColorWriteEnable(false)
@@ -683,12 +677,6 @@ local pipView = {
 local function RenderPIP(wep, sight, origin, dir, viewAng)
     SandSwep.RenderingPIP = true
 
-    local nv = sight.PIP.NightVision and SandSwep.NVScope
-    if nv then
-        local ok, err = pcall(nv.Begin, origin, viewAng and viewAng:Forward() or dir, wep._pipFov or 7)
-        if not ok then ErrorNoHalt("[sandswep nv] " .. tostring(err) .. "\n") end
-    end
-
     UpdatePIPTarget()
     render.PushRenderTarget(pipRT)
     render.Clear(0, 0, 0, 255, true, true)
@@ -700,11 +688,6 @@ local function RenderPIP(wep, sight, origin, dir, viewAng)
     render.RenderView(pipView)
     render.PopRenderTarget()
     SandSwep.RenderingPIP = false
-
-    if nv then
-        pcall(nv.End)
-        wep._nvPending = true
-    end
 end
 
 local renderingPIP = false

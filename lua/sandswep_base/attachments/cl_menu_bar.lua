@@ -19,14 +19,18 @@ local MEASURE_W, MEASURE_H = 128, 64
 local MEASURE_FILL = 0.8
 local MEASURE_LOOSE = 0.45
 local THUMB_MARGIN = 1.08
-local GEO_FILE, GEO_VERSION = "sandswep_icon_geometry.json", 2
+local GEO_FILE, GEO_VERSION = "sandswep_icon_geometry.json", 3
 local MEASURE_GAP = 0.05
-local geometry = {}
+local VIEW_STEPS = 8
+local geometry, views = {}, {}
 local geometryDirty, lastMeasure = false, 0
 
 do
     local stored = util.JSONToTable(file.Read(GEO_FILE, "DATA") or "")
-    if stored and stored.version == GEO_VERSION and istable(stored.items) then geometry = stored.items end
+    if stored and stored.version == GEO_VERSION and istable(stored.items) then
+        geometry = stored.items
+        views = istable(stored.views) and stored.views or views
+    end
 end
 
 local function SaveGeometry()
@@ -37,7 +41,18 @@ local function SaveGeometry()
     for key, geo in pairs(geometry) do
         if not geo.fallback then items[key] = geo end
     end
-    file.Write(GEO_FILE, util.TableToJSON({ version = GEO_VERSION, items = items }))
+    file.Write(GEO_FILE, util.TableToJSON({ version = GEO_VERSION, items = items, views = views }))
+end
+
+local function ViewKey(st, ent)
+    local ang = (st.preview.fwd or Vector(1, 0, 0)):Cross(Vector(0, 0, 1)):Angle()
+    local fwd, up = ent:GetForward(), ent:GetUp()
+    local parts = {}
+    for i, axis in ipairs({ ang:Forward(), ang:Right(), ang:Up() }) do
+        parts[i] = math.Round(fwd:Dot(axis) * VIEW_STEPS) + 0
+        parts[i + 3] = math.Round(up:Dot(axis) * VIEW_STEPS) + 0
+    end
+    return table.concat(parts, ",")
 end
 local measureRT
 
@@ -75,7 +90,7 @@ local function ReadbackWorks()
     return readback
 end
 
-local function MaskBounds(ent, center, ang, dist, step, draw)
+local function MaskBounds(ent, center, ang, dist, step)
     render.PushRenderTarget(MeasureTarget())
     render.Clear(255, 0, 255, 255, true, true)
     render.CapturePixels()
@@ -86,7 +101,7 @@ local function MaskBounds(ent, center, ang, dist, step, draw)
         render.ResetModelLighting(1, 1, 1)
         render.SetColorModulation(1, 1, 1)
         render.SetBlend(1)
-        if draw then draw() else ent:DrawModel() end
+        ent:DrawModel()
         render.SuppressEngineLighting(false)
     cam.End3D()
 
@@ -109,8 +124,8 @@ local function MaskBounds(ent, center, ang, dist, step, draw)
     return x0 - step * 0.5, y0 - step * 0.5, x1 + step * 0.5 + 1, y1 + step * 0.5 + 1, touch
 end
 
-local function FitMask(ent, center, ang, dist, step, draw)
-    local x0, y0, x1, y1, touch = MaskBounds(ent, center, ang, dist, step, draw)
+local function FitMask(ent, center, ang, dist, step)
+    local x0, y0, x1, y1, touch = MaskBounds(ent, center, ang, dist, step)
     if not x0 then return nil, y0 end
 
     local tanH, tanV = ViewTans(MEASURE_W, MEASURE_H)
@@ -282,7 +297,7 @@ local function FinishThumb(st, thumb, key)
     local preview, ent = st.preview, thumb.ent
     ent:SetupBones()
 
-    local geoKey = st.wep:GetClass() .. "|" .. key
+    local geoKey = thumb.id .. "|" .. thumb.view
     local model = thumb.def.Model
     local geo = geometry[geoKey]
     if not geo or geo.model ~= model then
@@ -327,6 +342,10 @@ local function ThumbFor(st, slotName, id)
     if not thumb.placed then
         PlaceThumb(st, thumb)
         thumb.placed, thumb.born = true, frame
+        thumb.view = ViewKey(st, thumb.ent)
+
+        local viewKey = st.wep:GetClass() .. "|" .. key
+        if views[viewKey] ~= thumb.view then views[viewKey], geometryDirty = thumb.view, true end
         return
     end
 
@@ -344,7 +363,7 @@ local function ClearThumbs()
     end
 end
 
-local ICON_SIZE, ICON_ASPECT, ICON_DIR, ICON_VERSION = 256, 1.7, "sandswep/icons", 1
+local ICON_SIZE, ICON_ASPECT, ICON_DIR, ICON_VERSION = 256, 1.7, "sandswep/icons", 2
 local ICON_LOADS = 8
 local icons = {}
 local iconsBroken = false
@@ -352,9 +371,12 @@ local iconRT
 local cvIcons = CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachment menu icons from cached images", 0, 1)
 
 local function IconPath(st, slotName, id, skin)
+    local view = views[st.wep:GetClass() .. "|" .. slotName .. "|" .. id]
+    if not view then return end
+
     local def = SandSwep.Attachments[id]
     local model = def and def.Model or ""
-    local key = table.concat({ st.wep:GetClass(), slotName, id, skin, model, file.Time(model, "GAME") or 0, ICON_VERSION }, "|")
+    local key = table.concat({ id, skin, model, file.Time(model, "GAME") or 0, view, ICON_VERSION }, "|")
     return key, ICON_DIR .. "/" .. util.CRC(key) .. ".png"
 end
 
@@ -362,12 +384,14 @@ local function IconFor(st, slotName, id, skin)
     if iconsBroken or not cvIcons:GetBool() then return end
 
     local key, path = IconPath(st, slotName, id, skin)
+    if not key then return end
+
     local icon = icons[key]
     if icon ~= nil then return icon or nil, key, path end
 
     local frame = FrameNumber()
     if st.iconFrame ~= frame then st.iconFrame, st.iconLoads = frame, 0 end
-    if st.iconLoads >= ICON_LOADS then return nil end
+    if st.iconLoads >= ICON_LOADS then return nil, key, path, true end
     st.iconLoads = st.iconLoads + 1
 
     icon = false
@@ -475,14 +499,24 @@ end
 concommand.Add("sandswep_icons_clear", function()
     for _, name in ipairs(file.Find(ICON_DIR .. "/*.png", "DATA") or {}) do file.Delete(ICON_DIR .. "/" .. name) end
     icons, iconsBroken = {}, false
+    geometry, views = {}, {}
+    file.Delete(GEO_FILE)
     print("[sandswep] cleared cached attachment icons")
 end)
 
 local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     if not id then return false end
 
-    local icon, iconKey, iconPath = IconFor(st, slotName, id, skin or 0)
+    local icon, iconKey, iconPath, queued = IconFor(st, slotName, id, skin or 0)
+    if queued then return true end
     if icon then
+        local thumbKey = slotName .. "|" .. id
+        local thumb = thumbs[thumbKey]
+        if thumb then
+            if IsValid(thumb.ent) then thumb.ent:Remove() end
+            thumbs[thumbKey] = nil
+        end
+
         surface.SetMaterial(icon)
         surface.SetDrawColor(255, 255, 255, 255)
         surface.DrawTexturedRect(x, y + math.Round((h - w) * 0.5), w, w)
@@ -522,43 +556,6 @@ local function DrawThumb(st, pnl, slotName, id, skin, x, y, w, h, clip)
     if clip then render.SetScissorRect(0, 0, 0, 0, false) end
 
     return true
-end
-
-local GUN_WARMUP = 2
-local gunFits = {}
-
-local function GunFit(st)
-    local key = st.wep:GetClass() .. "|" .. (st.wep.GetAttData and st.wep:GetAttData() or "")
-    local fit = gunFits[key]
-    if fit then
-        st.lastFit = fit
-        return fit
-    end
-    if st.fitKey ~= key then st.fitKey, st.fitBorn = key, FrameNumber() end
-    if FrameNumber() - math.max(st.born, st.fitBorn) < GUN_WARMUP then return st.lastFit end
-
-    local preview = st.preview
-    local gun = preview.gun
-    fit = { along = 0, up = 0 }
-    if IsValid(gun) and ReadbackWorks() then
-        gun:SetupBones()
-        local fwd = preview.fwd or Vector(1, 0, 0)
-        local tanH = ViewTans(MEASURE_W, MEASURE_H)
-        local span = math.max(preview.length or 30, 20) * 2
-        local center, sw, sh, box = FitMask(gun, preview.center, fwd:Cross(Vector(0, 0, 1)):Angle(), span / tanH, 1, function() Internal.DrawPreviewParts(preview, gun) end)
-        if center then
-            local delta = center - preview.center
-            fit.along, fit.up = delta:Dot(fwd), delta.z
-            fit.len = sw * 1.05
-            measureLog["(gun) " .. key] = string.format("%s: %.1f x %.1f, shift %.1f %.1f", box, sw, sh, fit.along, fit.up)
-        else
-            measureLog["(gun) " .. key] = "not measured (" .. tostring(sw) .. ")"
-        end
-    end
-    gunFits[key] = fit
-    st.lastFit = fit
-
-    return fit
 end
 
 local function DrawWrapped(text, font, cx, cy, maxW, col, spacing, maxLines)
@@ -972,7 +969,7 @@ local function SolveBarLayout(st)
             for _, id in ipairs(BUTTON_ORDER) do Leaf({ id = id, w = math.Round(120 * scale), h = st.btnH }) end
         L.Close()
         Leaf({ id = "gun", w = L.Grow(), h = L.Grow() })
-        if st.selected then Leaf({ id = "opthead", w = L.Grow(), h = math.Round(30 * scale) }) end
+        Leaf({ id = "opthead", w = L.Grow(), h = math.Round(30 * scale) })
         Leaf({ id = "slots", w = L.Grow(), h = st.tileH })
     L.Close()
     L.End()
@@ -982,7 +979,7 @@ local function SolveBarLayout(st)
     StoreRect(rects, "slots")
     for id, btn in pairs(st.buttons) do Place(btn, id) end
     Place(st.strip, "slots")
-    if st.selected then StoreRect(rects, "opthead") end
+    StoreRect(rects, "opthead")
 
     local side = rects.side or {}
     side.x, side.y = math.Round(w * 0.635), rects.top.y + rects.top.h + gap
@@ -1018,7 +1015,6 @@ function Internal.BuildBarMenu(st)
 
     st.tileW, st.tileH = math.Round(124 * scale), math.Round(96 * scale)
 
-    st.born = FrameNumber()
     st.strip = Strip(frame, math.Round(4 * scale), st.tileW)
     st.slotOffset = 0
 
@@ -1096,8 +1092,7 @@ function Internal.BuildBarMenu(st)
 
     frame.Paint = function(self, w, h)
         Internal.DrawMenuBackground(self, w, h)
-        local fit = GunFit(st)
-        if fit then Internal.DrawPreviewGun(self, preview, wep, st.rects.gun, w, h, fit) end
+        Internal.DrawPreviewGun(self, preview, wep, st.rects.gun, w, h)
         DrawBarOverlay(st)
     end
 

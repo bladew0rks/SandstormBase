@@ -13,7 +13,7 @@ local MATH = SandSwep.Math
 local Unit, QuatMul, QuatRotate, QuatAxisAngle, QuatFromMatrix = MATH.Unit, MATH.QuatMul, MATH.QuatRotate, MATH.QuatAxisAngle, MATH.QuatFromMatrix
 
 local FrameNumber, RealTime, CurTime, IsValid = FrameNumber, RealTime, CurTime, IsValid
-local mathClamp, mathMax, mathAbs, mathSqrt = math.Clamp, math.max, math.abs, math.sqrt
+local mathClamp, mathSqrt = math.Clamp, math.sqrt
 
 local function handBones(side)
     local list = { "ValveBiped.Bip01_" .. side .. "_Hand" }
@@ -744,7 +744,6 @@ local ELBOW_DOWN = 0.9
 local LEFT_ELBOW = Vector(0.317, 0.423, -0.849)
 local HAND_DROP_START = -2
 local HAND_DROP_END = 6
-local TWIST_WEIGHT = 0.5
 local TWIST_LIMIT = 90
 local TWIST_RESET_FRAMES = 5
 local cvUlnaWeight = CreateClientConVar("cl_sandswep_tpik_ulna_twist", "0.5", true, false, "Share of the hand roll carried by the forearm twist bone", 0, 1)

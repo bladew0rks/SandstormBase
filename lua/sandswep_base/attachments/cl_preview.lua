@@ -1,9 +1,5 @@
 local Internal = SandSwep.AttInternal
 
-local DEFAULT_ANCHOR = { optic = "Optic", muzzle = "Suppressor", barrel = "Suppressor",
-    underbarrel = "Foregrip", tactical = "Laser", frontsight = "Suppressor", magazine = "b_wpn_mag" }
-local DEFAULT_BACK   = { frontsight = 7 }
-
 local function RemovePreview(preview)
     if not preview then return end
 
@@ -169,7 +165,6 @@ local function FramePreview(preview, gun)
     if mins.x > maxs.x then mins, maxs = gun:GetRenderBounds() end
 
     preview.center = (mins + maxs) * 0.5
-    preview.mins, preview.maxs = mins, maxs
 
     local fwd
     local muzzleId = gun:LookupAttachment("muzzle")
@@ -194,7 +189,6 @@ local function FramePreview(preview, gun)
     end
 
     local back = origin + preview.fwd * backT
-    preview.front, preview.back = front, back
     preview.center = (front + back) * 0.5
     preview.length = (front - back):Length() * 1.05
 end
@@ -210,71 +204,5 @@ local function BuildPreview(preview, wep)
     FramePreview(preview, gun)
 end
 
-local meshCenters = {}
-
-local function MeshCenter(mdl)
-    local center = meshCenters[mdl]
-    if center ~= nil then return center end
-
-    center = false
-    local meshes = util.GetModelMeshes(mdl)
-    if meshes then
-        local mins, maxs = Vector(math.huge, math.huge, math.huge), Vector(-math.huge, -math.huge, -math.huge)
-        for _, part in ipairs(meshes) do
-            for _, vert in ipairs(part.verticies or part.triangles or {}) do
-                local pos = vert.pos
-                mins.x, mins.y, mins.z = math.min(mins.x, pos.x), math.min(mins.y, pos.y), math.min(mins.z, pos.z)
-                maxs.x, maxs.y, maxs.z = math.max(maxs.x, pos.x), math.max(maxs.y, pos.y), math.max(maxs.z, pos.z)
-            end
-        end
-        if mins.x <= maxs.x then center = (mins + maxs) * 0.5 end
-    end
-
-    meshCenters[mdl] = center
-    return center
-end
-
-local function AnchorPos(preview, slotName, slot)
-    local gun = preview.gun
-    if not IsValid(gun) then return end
-
-    local ent = preview.atts[slotName]
-    local name = slot.MenuAnchor or DEFAULT_ANCHOR[slotName]
-    local pos
-    if not slot.MenuAnchor and IsValid(ent) then
-        ent:SetupBones()
-        local matrix = ent:GetBoneMatrix(0)
-        if matrix then
-            local center = MeshCenter(ent:GetModel()) or ent:OBBCenter()
-            pos = LocalToWorld(center, angle_zero, matrix:GetTranslation(), matrix:GetAngles())
-        end
-    end
-
-    if not pos and not slot.MenuAnchor and slot.Rail then
-        local bone = gun:LookupBone(slot.Rail.Bone or "b_wpn")
-        local matrix = bone and gun:GetBoneMatrix(bone)
-        if matrix then pos = LocalToWorld(slot.Rail.Pos, angle_zero, matrix:GetTranslation(), matrix:GetAngles()) end
-    end
-
-    if not pos and name then
-        local attId = gun:LookupAttachment(name)
-        local att = attId and attId > 0 and gun:GetAttachment(attId)
-        if att then pos = att.Pos end
-
-        if not pos then
-            local bone = gun:LookupBone(name)
-            local matrix = bone and gun:GetBoneMatrix(bone)
-            if matrix then pos = matrix:GetTranslation() end
-        end
-    end
-
-    pos = pos or preview.center
-    local back = slot.MenuAnchorBack or (not slot.MenuAnchor and DEFAULT_BACK[slotName]) or 0
-    if back ~= 0 then pos = pos - preview.fwd * back + Vector(0, 0, 1) end
-
-    return pos
-end
-
 Internal.RemovePreview = RemovePreview
 Internal.BuildPreview = BuildPreview
-Internal.AnchorPos = AnchorPos

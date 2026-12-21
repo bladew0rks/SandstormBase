@@ -197,6 +197,7 @@ end
 
 function SWEP:FireShot()
     local owner = self:GetOwner()
+    if self.Launcher and self:LauncherBlocksFire() then return end
 
     if self:IsMalfunctioning() then
         self:SetBurstLeft(0)
@@ -240,7 +241,11 @@ function SWEP:FireShot()
     self:PlayFireSounds(self:Clip1() - 1)
     self:ArmBurstTail(60 / self:GetRPM())
     self:SetVMPlaybackRate(1)
-    self:ShootBullet(self.Primary.Damage, self:GetPelletCount(), self:GetCurrentSpread(), self.Primary.Ammo)
+    if self.Launcher then
+        self:ShootProjectile()
+    else
+        self:ShootBullet(self.Primary.Damage, self:GetPelletCount(), self:GetCurrentSpread(), self.Primary.Ammo)
+    end
     self:SetClip1(self:Clip1() - 1)
 
     if not self:IsBoltAction() then self:EjectCasing() end

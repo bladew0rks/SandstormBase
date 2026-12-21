@@ -21,7 +21,6 @@ local STRIDE_RATE_MIN, STRIDE_RATE_MAX = 0.4, 1.8
 
 local BREATH_MOVE_FADE = 1.5
 local SIGHT_SWITCH_EASE = 3
-local MAGCHECK_SWAY_SPEED, MAGCHECK_SWAY_DEG = 3, 1.5
 local DEADZONE_SNAP_DEG = 30
 local SPRINT_CAM_FADE = 0.25
 local CAMERA_ANIM_EASE = 25
@@ -143,16 +142,15 @@ function SWEP:CustomAmmoDisplay()
     return self.AmmoDisplay
 end
 
-function SWEP:GetMagCheckWeight()
-    if not self:IsMagChecking() or not self:UsesProceduralMagCheck() then return 0 end
+function SWEP:GetMagCheckBump()
+    if not self:IsMagChecking() or not self:UsesMagCheckBump() then return 0 end
 
-    local progress = self:GetActionProgress()
-    local blendIn, blendOut = self.MagCheckBlendIn, self.MagCheckBlendOut
+    local since = CurTime() - self:GetActionStart()
+    local len = self.MagCheckBumpTime
+    if since < 0 or since >= len then return 0 end
 
-    if progress < blendIn then return Smoothstep(progress / blendIn) end
-    if progress > 1 - blendOut then return Smoothstep((1 - progress) / blendOut) end
-
-    return 1
+    local t = since / len
+    return math.sin(t * math.pi) * (1 - t * 0.35)
 end
 
 function SWEP:GetBlendedSight()
@@ -1185,7 +1183,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
     local animSprint = self:UsesSprintAnims()
     local sprintPoseT = animSprint and 0 or sprintVis
     local safeT = Smoothstep(self._safeProg) * (1 - sprintVis)
-    local checkT = self:GetMagCheckWeight()
+    local checkT = self:GetMagCheckBump()
     local kick = VMKick(self, aimT)
     userOffset:SetUnpacked(cvVMOffX:GetFloat(), cvVMOffY:GetFloat(), cvVMOffZ:GetFloat())
     local hasOffset = not userOffset:IsZero()
@@ -1280,10 +1278,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
     end
 
     if checkT > 0 then
-        local sway = math.sin(CurTime() * MAGCHECK_SWAY_SPEED) * MAGCHECK_SWAY_DEG * checkT
-        local checkAng = self.MagCheckAng
-        followDZAng:SetUnpacked(checkAng.p, checkAng.y, checkAng.r + sway)
-        pos = ApplyPose(pos, newAng, axes, self.MagCheckPos, followDZAng, checkT)
+        pos = ApplyPose(pos, newAng, axes, self.MagCheckBumpPos, self.MagCheckBumpAng, checkT)
     end
 
     if wallBack > 0 or wallTilt > 0 then

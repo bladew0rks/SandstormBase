@@ -62,14 +62,6 @@ end
 
 local function HasNVG() return SandSwep and SandSwep.NVG ~= nil end
 
-local function Combo(panel, label, convar, choices)
-    local combo = panel:ComboBox(label, convar)
-    for _, choice in ipairs(choices) do
-        combo:AddChoice(choice[1], choice[2])
-    end
-    return combo
-end
-
 local function SequenceStepper(panel)
     panel:Help("Sequence stepper (needs developer 1)")
     panel:CheckBox("Hold sequence frame", "cl_sandswep_debug_seqstep")
@@ -181,13 +173,12 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Size", "cl_sandswep_hud_scale", 0.5, 2, 2)
         panel:CheckBox("Aim dot", "cl_sandswep_crosshair")
         panel:CheckBox("Hide default crosshair", "cl_sandswep_hide_crosshair")
-        Combo(panel, "Customization menu", "cl_sandswep_customize_menu", { {"Automatic", "0"}, {"Classic", "1"}, {"Strip", "2"} })
         panel:CheckBox("Toggle customization menu", "cl_sandswep_customize_toggle")
         panel:CheckBox("Custom spawnmenu tabs", "cl_sandswep_spawnmenu")
 
         ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
             "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair",
-            "cl_sandswep_customize_menu", "cl_sandswep_customize_toggle", "cl_sandswep_spawnmenu"})
+            "cl_sandswep_customize_toggle", "cl_sandswep_spawnmenu"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_effects", "Effects", "", "", function(panel)
@@ -319,11 +310,5 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:Button("Test casing", "sandswep_testshell")
         panel:CheckBox("Freeze viewmodel", "cl_sandswep_debug_freezevm")
         SequenceStepper(panel)
-        if HasNVG() then
-            Combo(panel, "NV scope debug stage", "cl_sandswep_nvscope_stage", {
-                {"Full", "0"}, {"No lamps", "1"}, {"No image processing", "2"}, {"Nothing", "3"},
-                {"Colour only", "4"}, {"+ exposure", "5"}, {"+ halo", "6"}, {"+ grain / tint", "7"},
-            })
-        end
     end)
 end)

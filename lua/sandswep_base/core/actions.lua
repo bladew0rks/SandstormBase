@@ -352,11 +352,8 @@ function SWEP:StartMagCheck()
     return self:StartAction("magcheck")
 end
 
-function SWEP:UsesProceduralMagCheck()
-    if self:HasAnim("checkammo") then return false end
-    if self.ProceduralMagCheck ~= nil then return self.ProceduralMagCheck end
-
-    return true
+function SWEP:UsesMagCheckBump()
+    return not self:HasAnim("checkammo")
 end
 
 function SWEP:IsMagChecking()

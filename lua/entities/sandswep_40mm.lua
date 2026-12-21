@@ -4,7 +4,7 @@ ENT.Type        = "anim"
 ENT.Base        = "base_anim"
 ENT.PrintName   = "40mm Grenade"
 ENT.Spawnable   = false
-ENT.Model       = "models/items/ar2_grenade.mdl"
+ENT.Model       = "models/weapons/sandswep/projectiles/40mm.mdl"
 
 ENT.Damage      = 150
 ENT.Radius      = 312.5
@@ -13,7 +13,17 @@ ENT.DudDamage   = 35
 ENT.LifeTime    = 12
 
 if CLIENT then
-    function ENT:Draw() self:DrawModel() end
+    function ENT:Draw()
+        local vel = self:GetVelocity()
+        if vel:LengthSqr() > 360000 then
+            local ang = vel:Angle()
+            ang.r = (CurTime() * 900) % 360
+            self:SetRenderAngles(ang)
+        else
+            self:SetRenderAngles(nil)
+        end
+        self:DrawModel()
+    end
     return
 end
 

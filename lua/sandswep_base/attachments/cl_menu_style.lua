@@ -52,11 +52,6 @@ local function Truncate(text, font, spacing, maxW)
     return text .. "..."
 end
 
-local function Ring(x, y, radius, col)
-    local half = radius * 32 / 29
-    UI.Icon(UI.MAT_RING, x - half, y - half, half * 2, half * 2, col)
-end
-
 local function Leaf(cfg)
     L.Open(cfg)
     L.Close()
@@ -107,6 +102,6 @@ SandSwep.AttInternal = {
     COL_TEXT = COL_TEXT, COL_DIM = COL_DIM, COL_ROW = COL_ROW, COL_ROW_HI = COL_ROW_HI,
     COL_ROW_OFF = COL_ROW_OFF, COL_OFF = COL_OFF, COL_RED = COL_RED, COL_LINE = COL_LINE,
     Fonts = Fonts, SpacedWidth = SpacedWidth, DrawSpaced = DrawSpaced, Truncate = Truncate,
-    Ring = Ring, Line = UI.Line, MenuButton = MenuButton, CrossIcon = CrossIcon,
+    MenuButton = MenuButton, CrossIcon = CrossIcon,
     Leaf = Leaf, StoreRect = StoreRect, Place = Place,
 }

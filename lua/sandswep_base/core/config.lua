@@ -100,6 +100,7 @@ sound.Add({
 })
 
 SWEP.GLDefaults = {
+    Model       = "models/weapons/sandswep/projectiles/40mm.mdl",
     Ammo        = "SMG1_Grenade",   -- reserve pool (HL2 SMG grenades)
     StartAmmo   = 3,
     Velocity    = 2600,
@@ -142,13 +143,11 @@ SWEP.ZoomBumpDamp           = 6
 SWEP.VariableZoomSoundIn    = "SandSwep.SS.ToggleScope_Zoom_In"
 SWEP.VariableZoomSoundOut   = "SandSwep.SS.ToggleScope_Zoom_Out"
 
-SWEP.ProceduralMagCheck     = nil
-SWEP.MagCheckPos            = Vector(-2, -1, 1.5)   -- x right, y forward, z up
-SWEP.MagCheckAng            = Angle(12, 12, 40)
+SWEP.MagCheckBumpPos        = Vector(0, -0.4, -0.25)
+SWEP.MagCheckBumpAng        = Angle(-2.5, 1, 4)
+SWEP.MagCheckBumpTime       = 0.55
 SWEP.ResumeBlendMax         = 0.25
 SWEP.ReloadStageBlend       = 0.2
-SWEP.MagCheckBlendIn        = 0.25
-SWEP.MagCheckBlendOut       = 0.3       -- fraction spent returning
 
 -- Sounds
 SWEP.FireSounds = {

@@ -234,7 +234,6 @@ for name, value in pairs(_G) do
     if isnumber(value) and string.sub(name, 1, 4) == "MAT_" then MAT_NAMES[value] = string.lower(string.sub(name, 5)) end
 end
 
-local DOWN = Vector(0, 0, -1)
 
 local COL_INSTANT, COL_FLIGHT, COL_PEN, COL_HIT, COL_SKY = 1, 2, 3, 4, 5
 local DEBUG_COLORS = { Color(80, 255, 80), Color(255, 220, 60), Color(80, 160, 255), Color(255, 60, 60), Color(200, 80, 255) }

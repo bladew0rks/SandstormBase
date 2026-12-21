@@ -42,6 +42,7 @@ local MODULES = {
     "gameplay/magswap",
     "gameplay/boltaction",
     "gameplay/launcher",
+    "gameplay/projectiles",
     "core/actions",
     "gameplay/sounds",
     "gameplay/firemodes",

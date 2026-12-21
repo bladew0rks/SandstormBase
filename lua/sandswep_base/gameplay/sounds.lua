@@ -2,7 +2,7 @@
 
 local SOUNDSETS = { "reload", "reload_empty", "reload_quick", "reload_quick_empty", "magcheck", "deploy", "ready",
     "gl_reload", "gl_in", "gl_out", "sight", "reload_bolt", "holster", "cycle", "insert_start", "insert_start_empty",
-    "insert", "insert_end", "insert_clip", "tubeswap", "insert_tubeswap",
+    "insert", "insert_end", "insert_clip", "insert_clip_rare", "tubeswap", "insert_tubeswap",
     "inspect", "checkchamber", "checkfiremode", "malf_check", "malf_fix_misfire", "malf_fix_feed", "malf_fix_shell",
     "malf_fix_softslide", "malf_fix_hardslide", "magswap",
     "malf_check_misfire", "malf_check_feed", "malf_check_shell", "malf_check_softslide", "malf_check_hardslide" }
@@ -14,7 +14,7 @@ local SOUNDSET_ANIM = {
     gl_reload = "reload", gl_in = "gl_in", gl_out = "gl_out", reload_bolt = "reload_boltrelease",
     holster = "holster", cycle = "cycle", insert_start = "insert_start", insert_start_empty = "insert_start_empty",
     insert = "insert", insert_end = "insert_end", insert_clip = "insert_clip",
-    tubeswap = "tubeswap", insert_tubeswap = "insert_tubeswap",
+    insert_clip_rare = "insert_clip_rare", tubeswap = "tubeswap", insert_tubeswap = "insert_tubeswap",
     inspect = "inspect", checkchamber = "checkchamber", checkfiremode = "checkfiremode", malf_check = "malf_check",
     malf_fix_misfire = "malf_fix_misfire", malf_fix_feed = "malf_fix_feed", malf_fix_shell = "malf_fix_shell",
     malf_fix_softslide = "malf_fix_softslide", malf_fix_hardslide = "malf_fix_hardslide",
@@ -310,7 +310,7 @@ end
 
 function SWEP:PlaySuppressedFireSounds()
     local sounds = self.FireSounds or {}
-    local single = sounds.CloseSingleSuppressed and self:GetFireMode() == "semi"
+    local single = sounds.CloseSingleSuppressed and (sounds.AutoUseSingle or self:GetFireMode() == "semi")
 
     local close, key
     if single then
@@ -419,7 +419,7 @@ function SWEP:ArmBurstTail(interval)
     local fs = self.FireSounds
     if not fs or not (fs.BurstTail or fs.BurstTailIndoor or fs.BurstTailSuppressed) then return end
 
-    local singleShot = self:GetFireMode() == "semi"
+    local singleShot = (fs.AutoUseSingle or self:GetFireMode() == "semi")
         and (self:IsSuppressed() and fs.CloseSingleSuppressed or not self:IsSuppressed() and fs.CloseSingle)
     if singleShot then
         self._burstTailAt = nil
@@ -462,7 +462,7 @@ function SWEP:PlayFireSounds(clipAfter)
     if self:IsSuppressed() then return self:PlaySuppressedFireSounds() end
 
     local sounds = self.FireSounds or {}
-    local semi = sounds.CloseSingle and self:GetFireMode() == "semi"
+    local semi = sounds.CloseSingle and (sounds.AutoUseSingle or self:GetFireMode() == "semi")
     local inside = self:IsIndoors()
 
     local close, key

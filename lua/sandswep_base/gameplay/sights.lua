@@ -543,10 +543,11 @@ function SWEP:GetDesiredBodygroups()
         for name, value in pairs(self.MagOutBodygroups) do groups[name] = value end
     end
 
-    if self.EmptyBodygroups and self:Clip1() <= 0 and not self:IsReloading()
-        and CurTime() > self:GetNextPrimaryFire() + (self.EmptyBodygroupsDelay or 0) then
+    if self:IsEmptyBodygroupShown() then
         for name, value in pairs(self.EmptyBodygroups) do groups[name] = value end
     end
+
+    if self.RoundBodygroup then groups[self.RoundBodygroup.Name] = self:IsRoundShown() and 0 or 1 end
 
     if self.BeltBodygroup then
         groups[self.BeltBodygroup.Name] = self:GetLiveBelt() and 0 or self:GetBeltLinks()
@@ -579,6 +580,16 @@ function SWEP:GetDesiredSkin()
     return cache.skin
 end
 
+function SWEP:IsEmptyBodygroupShown()
+    if self.EmptyBodygroups == nil then return false end
+    if self:Clip1() > 0 or self:IsReloading() then
+        self._emptyAt = nil
+        return false
+    end
+    self._emptyAt = self._emptyAt or self:GetNextPrimaryFire()
+    return CurTime() > self._emptyAt + (self.EmptyBodygroupsDelay or 0)
+end
+
 function SWEP:GetVMBodygroupList(vm)
     local cached = self._bgList
     local att, model, noMag = self:GetAttData(), vm:GetModel(), self:IsMagHidden()
@@ -586,8 +597,10 @@ function SWEP:GetVMBodygroupList(vm)
     local chambered = self.ChamberBodygroups and self:IsChambered() or false
     local belt = self.BeltBodygroup and self:GetBeltLinks() or 0
     local links = self.BeltLinksBodygroup and self:GetBeltLinksShown() or 0
+    local round = self.RoundBodygroup and self:IsRoundShown() or false
+    local empty = self:IsEmptyBodygroupShown()
 
-    if cached and cached.att == att and cached.model == model and cached.noMag == noMag
+    if cached and cached.att == att and cached.model == model and cached.noMag == noMag and cached.round == round and cached.empty == empty
         and cached.belt == belt and cached.links == links and cached.malf == malf and cached.chambered == chambered then
         return cached.list, cached.skin
     end
@@ -605,6 +618,8 @@ function SWEP:GetVMBodygroupList(vm)
         att = att,
         model = model,
         noMag = noMag,
+        round = round,
+        empty = empty,
         belt = belt,
         links = links,
         malf = malf,

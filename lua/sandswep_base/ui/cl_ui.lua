@@ -11,7 +11,6 @@ UI.COL_RED     = Color(196, 52, 38)
 UI.COL_CROSS   = Color(235, 230, 215, 120)
 
 UI.MAT_CROSS = Material("sandswep/ui/cross.png", "smooth mips")
-UI.MAT_RING  = Material("sandswep/ui/ring.png", "smooth mips")
 
 local MAT_LINES = {}
 for width = 1, 6 do MAT_LINES[width] = Material("sandswep/ui/line" .. width .. ".png", "smooth") end

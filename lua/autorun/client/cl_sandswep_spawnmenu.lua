@@ -16,6 +16,7 @@ local function IconFor(class)
 
     if file.Exists("materials/" .. ICON_DIR .. class .. ".vmt", "GAME") then
         mat = Material(ICON_DIR .. class, "smooth")
+        if mat:IsError() then mat = false end
     else
         local entry = list.Get("Weapon")[class]
         mat = Material(entry and entry.IconOverride or ("entities/" .. class .. ".png"), "smooth")
@@ -59,8 +60,8 @@ local function AddTile(layout, class, swep)
         surface.DrawRect(0, 0, w, h)
 
         local mat = IconFor(class)
-        if mat then
-            local mw, mh = mat:Width(), mat:Height()
+        local mw, mh = mat and mat:Width(), mat and mat:Height()
+        if mw and mh and mw > 0 and mh > 0 then
             local maxW, maxH = w - 12, h - 24
             local scale = math.min(maxW / math.max(mw, 1), maxH / math.max(mh, 1))
             local dw, dh = mw * scale, mh * scale

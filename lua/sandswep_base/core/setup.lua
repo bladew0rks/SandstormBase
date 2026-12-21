@@ -395,6 +395,7 @@ function SWEP:IsChambered()
 end
 
 function SWEP:IsBoltLocked()
+    if self.Launcher then return self:Clip1() <= 0 end
     return not self:IsChambered()
 end
 

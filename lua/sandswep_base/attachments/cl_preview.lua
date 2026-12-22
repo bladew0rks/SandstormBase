@@ -11,6 +11,31 @@ local function RemovePreview(preview)
     preview.gun, preview.atts = nil, {}
 end
 
+local HIDDEN = Vector(0, 0, 0)
+
+local function FindHiddenBones(wep, gun)
+    local hidden = {}
+    local roundLoaded = wep.GetGLConfig and wep:GetGLConfig() and wep:GetGLLoaded()
+    for bone = 0, gun:GetBoneCount() - 1 do
+        local name = gun:GetBoneName(bone) or ""
+        if name == "b_wpn_gl_round" and not roundLoaded then hidden[bone] = true end
+        for _, pattern in ipairs(wep.PreviewHideBones or {}) do
+            if string.find(name, pattern) then hidden[bone] = true end
+        end
+    end
+    return hidden
+end
+
+local function HidePreviewBones(preview, gun)
+    if not preview.hiddenChecked then
+        preview.hiddenChecked = true
+        for bone in pairs(FindHiddenBones(preview.wep, gun)) do preview.hidden[bone] = true end
+    end
+
+    for bone in pairs(preview.hidden) do gun:ManipulateBoneScale(bone, HIDDEN) end
+    gun:InvalidateBoneCache()
+end
+
 local function CreatePreviewGun(wep)
     local mdl = wep.ViewModel
     if not mdl or mdl == "" then return end
@@ -37,22 +62,12 @@ local function CreatePreviewGun(wep)
     end
     gun:SetSkin(wep.GetDesiredSkin and wep:GetDesiredSkin() or 0)
 
-    local round = gun:LookupBone("b_wpn_gl_round")
-    if round and not (wep.GetGLConfig and wep:GetGLConfig() and wep:GetGLLoaded()) then
-        gun:ManipulateBoneScale(round, Vector(0, 0, 0))
-    end
-
-    for _, pattern in ipairs(wep.PreviewHideBones or {}) do
-        for bone = 0, gun:GetBoneCount() - 1 do
-            if string.find(gun:GetBoneName(bone) or "", pattern) then
-                gun:ManipulateBoneScale(bone, Vector(0, 0, 0))
-            end
-        end
-    end
+    local hidden = FindHiddenBones(wep, gun)
+    for bone in pairs(hidden) do gun:ManipulateBoneScale(bone, HIDDEN) end
 
     gun:SetupBones()
 
-    return gun
+    return gun, hidden
 end
 
 local function AddPreviewAttachments(preview, wep, gun)
@@ -129,7 +144,7 @@ local function FramePreview(preview, gun)
     for bone = 0, gun:GetBoneCount() - 1 do
         local name = gun:GetBoneName(bone) or ""
         if (string.StartWith(name, "b_wpn") or string.StartWith(name, "a_") or string.StartWith(name, "tag_"))
-            and not gun:GetManipulateBoneScale(bone):IsZero() then
+            and not preview.hidden[bone] then
             local matrix = gun:GetBoneMatrix(bone)
             if matrix then points[#points + 1] = { bone = bone, pos = matrix:GetTranslation() } end
         end
@@ -155,7 +170,8 @@ local function FramePreview(preview, gun)
     local mins, maxs = Vector(1e9, 1e9, 1e9), Vector(-1e9, -1e9, -1e9)
     for _, point in ipairs(points) do
         if point.dist > limit then
-            gun:ManipulateBoneScale(point.bone, Vector(0, 0, 0))
+            gun:ManipulateBoneScale(point.bone, HIDDEN)
+            preview.hidden[point.bone] = true
         else
             local pos = point.pos
             mins.x, mins.y, mins.z = math.min(mins.x, pos.x), math.min(mins.y, pos.y), math.min(mins.z, pos.z)
@@ -196,9 +212,10 @@ end
 local function BuildPreview(preview, wep)
     RemovePreview(preview)
 
-    local gun = CreatePreviewGun(wep)
+    local gun, hidden = CreatePreviewGun(wep)
     if not gun then return end
-    preview.gun = gun
+    preview.gun, preview.wep = gun, wep
+    preview.hidden, preview.hiddenChecked = hidden, false
 
     AddPreviewAttachments(preview, wep, gun)
     FramePreview(preview, gun)
@@ -206,3 +223,4 @@ end
 
 Internal.RemovePreview = RemovePreview
 Internal.BuildPreview = BuildPreview
+Internal.HidePreviewBones = HidePreviewBones

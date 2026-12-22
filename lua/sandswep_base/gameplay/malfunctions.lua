@@ -34,10 +34,9 @@ local HEAT_SCALE = 1000
 
 local function Config(wep, key)
     local cfg = wep.Malfunctions
-    local value = istable(cfg) and cfg[key]
-    if value == nil then return DEFAULTS[key] end
+    if not istable(cfg) or cfg[key] == nil then return DEFAULTS[key] end
 
-    return value
+    return cfg[key]
 end
 
 local function Tick()

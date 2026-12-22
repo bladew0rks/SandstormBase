@@ -1156,7 +1156,7 @@ function SWEP:UpdateAimInput(owner)
 
     if not want then
         if self:GetPointAim() then self:SetPointAim(false) end
-    elseif self:GetPointAimPref() and not self:GetPointAim()
+    elseif self:GetPointAimPref() and not self:GetPointAim() and not self.Launcher
         and not self:GetGLMode() and not self:GetBipodDeployed() then
         self:SetPointAim(true)
     end
@@ -1167,7 +1167,7 @@ function SWEP:UpdateAimInput(owner)
 end
 
 function SWEP:TogglePointAim()
-    if not self:GetAiming() or self:GetGLMode() or self:GetBipodDeployed() then return end
+    if self.Launcher or not self:GetAiming() or self:GetGLMode() or self:GetBipodDeployed() then return end
 
     self:SetPointAim(not self:GetPointAim())
     self:SetPointAimPref(self:GetPointAim())

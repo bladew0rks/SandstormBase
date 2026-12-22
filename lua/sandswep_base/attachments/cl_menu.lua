@@ -111,6 +111,7 @@ local function InstallGunSpin(frame)
 end
 
 local function DrawPreviewParts(preview, gun)
+    Internal.HidePreviewBones(preview, gun)
     gun:SetupBones()
     gun:DrawModel()
     for _, ent in pairs(preview.atts) do

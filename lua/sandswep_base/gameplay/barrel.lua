@@ -33,6 +33,7 @@ if CLIENT then
 
     local function UpdateBarrel(vm, ply, wep)
         if ply ~= LocalPlayer() or not IsValid(wep) or not wep.IsSandSwep or not wep.SetBarrelData then return end
+        if wep:GetOwner() ~= ply then return end
         if not IsValid(vm) or vm ~= ply:GetViewModel(0) or ply:ShouldDrawLocalPlayer() then return end
 
         local frameNum = FrameNumber()

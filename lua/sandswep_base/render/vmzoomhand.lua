@@ -14,8 +14,8 @@ local REGRIP, LIFT = 0.45, 0.015 * M
 local MIN_BACK = 25
 local RING_SPEED, RING_ACCEL, MIN_SPEED, EASE_OUT = 240, 2400, 30, 12
 
-local cvEnable = CreateClientConVar("cl_sandswep_zoomhand", "1", true, false, "Left hand turns the zoom ring of supported variable scopes", 0, 1)
-local cvStrokes = CreateClientConVar("cl_sandswep_zoomhand_strokes", "1", false, false, "Zoom hand turns the ring in wrist strokes; the zoom only moves while the hand turns and stands still during a regrip (0 = whole range in one wrist turn)", 0, 1)
+local cvEnable = GetConVar("cl_sandswep_zoomhand")
+local cvStrokes = GetConVar("cl_sandswep_zoomhand_strokes")
 
 local upM, foreM, handM, sockM, vmM, tgtM, handNew, ringRel = Matrix(), Matrix(), Matrix(), Matrix(), Matrix(), Matrix(), Matrix(), Matrix()
 

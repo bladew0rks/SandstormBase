@@ -1,7 +1,6 @@
 SandSwep = SandSwep or {}
 
-local cvSession = CreateConVar("sv_sandswep_session_loadouts", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
-    "Remember each player's attachments per weapon until the map changes", 0, 1)
+local cvSession = GetConVar("sv_sandswep_session_loadouts")
 
 if CLIENT then return end
 

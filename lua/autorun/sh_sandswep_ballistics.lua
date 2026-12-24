@@ -5,16 +5,15 @@ SandSwep = SandSwep or {}
 local B = SandSwep.Ballistics or {}
 SandSwep.Ballistics = B
 
-local FLAGS = bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY)
-local cvEnabled = CreateConVar("sv_sandswep_ballistics", "1", FLAGS, "Bullets have travel time and drop (0 = instant hitscan)", 0, 1)
-local cvPen = CreateConVar("sv_sandswep_penetration", "1", FLAGS, "Bullets go through walls, props and bodies", 0, 1)
-local cvGravity = CreateConVar("sv_sandswep_ballistics_gravity", "1", FLAGS, "Bullet drop multiplier", 0, 5)
-local cvPenMult = CreateConVar("sv_sandswep_penetration_mult", "1", FLAGS, "Multiplies how far bullets get through walls and bodies", 0, 5)
-local cvPenMax = CreateConVar("sv_sandswep_penetration_max", "3", FLAGS, "Most surfaces one bullet can go through", 0, 10)
-local cvRicochet = CreateConVar("sv_sandswep_ricochet", "1", FLAGS, "Multiplies how likely bullets are to ricochet off hard surfaces (0 = never)", 0, 3)
-local cvTracerTime = CreateConVar("sv_sandswep_bullet_tracer_time", "6", FLAGS, "Seconds a tracer burns before it goes out", 0.5, 15)
-local cvDebug = CreateConVar("sv_sandswep_ballistics_debug", "0", FLAGS, "Bullet debug drawing: 1 paths, 2 short labels, 3 full labels", 0, 3)
-local cvDebugTime = CreateConVar("sv_sandswep_ballistics_debug_time", "60", FLAGS, "Seconds the bullet debug drawing stays visible", 1, 600)
+local cvEnabled = GetConVar("sv_sandswep_ballistics")
+local cvPen = GetConVar("sv_sandswep_penetration")
+local cvGravity = GetConVar("sv_sandswep_ballistics_gravity")
+local cvPenMult = GetConVar("sv_sandswep_penetration_mult")
+local cvPenMax = GetConVar("sv_sandswep_penetration_max")
+local cvRicochet = GetConVar("sv_sandswep_ricochet")
+local cvTracerTime = GetConVar("sv_sandswep_bullet_tracer_time")
+local cvDebug = GetConVar("sv_sandswep_ballistics_debug")
+local cvDebugTime = GetConVar("sv_sandswep_ballistics_debug_time")
 
 local cfg = { enabled = true, pen = true, gravity = 1, penMult = 1, penMax = 3, ricochet = 1, tracerTime = 6, debug = 0 }
 local function ReadConVars()

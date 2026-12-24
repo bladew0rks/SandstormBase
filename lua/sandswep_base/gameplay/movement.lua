@@ -143,11 +143,8 @@ local function PoseFeet(feet, offset, ang, out)
     return out
 end
 
-local cvBipodCentred
-if CLIENT then
-    cvBipodCentred = CreateClientConVar("cl_sandswep_bipod_centered", "0", true, true,
-        "Centred bipod hold")
-end
+local cvBipodCentred = CLIENT and GetConVar("cl_sandswep_bipod_centered")
+
 function SWEP:GetBipodPose()
     local cfg = self.Bipod
     if not cfg then return end
@@ -398,8 +395,7 @@ local function BipodSetupMove(wep, mv)
     end
 end
 
-local cvSprintReload = CreateConVar("sv_sandswep_sprint_reload", "0", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
-    "Keep reloading when a sprint starts (0 = sprinting cancels the reload)", 0, 1)
+local cvSprintReload = GetConVar("sv_sandswep_sprint_reload")
 
 function SWEP:PlaySprintTransition(sprinting, progress)
     if not self:UsesSprintAnims() or self:IsActionBusy() then return end

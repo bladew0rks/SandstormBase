@@ -24,9 +24,9 @@ local function Mul(out, a, b)
     return out
 end
 
-local cvDebug = CreateClientConVar("cl_sandswep_handtarget_debug", "0", false, false, "Show hand target IK state", 0, 1)
-local cvFollow = CreateClientConVar("cl_sandswep_handtarget_elbow", "0", false, false, "How far the elbow swings to follow the hand target's direction", 0, 1)
-local cvEnable = CreateClientConVar("cl_sandswep_handtarget", "1", false, false, "Move the left hand onto foregrips and handguards", 0, 1)
+local cvDebug = GetConVar("cl_sandswep_handtarget_debug")
+local cvFollow = GetConVar("cl_sandswep_handtarget_elbow")
+local cvEnable = GetConVar("cl_sandswep_handtarget")
 
 local function Dbg(wep, msg)
     if not cvDebug:GetBool() then return end

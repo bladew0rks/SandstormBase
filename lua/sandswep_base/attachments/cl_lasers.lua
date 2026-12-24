@@ -82,7 +82,7 @@ SandSwep.LightDefaults = {
     FOV = 77.5, FarZ = 1174, Brightness = 7.5,
     Color = Color(217, 229, 255), Shadows = true,
 }
-local cvLightShadows = CreateClientConVar("cl_sandswep_light_shadows", "1", true, false, "Weapon lights cast shadows", 0, 1)
+local cvLightShadows = GetConVar("cl_sandswep_light_shadows")
 local function LightConfig(def)
     local defaults = SandSwep.LightDefaults
     def = def or {}

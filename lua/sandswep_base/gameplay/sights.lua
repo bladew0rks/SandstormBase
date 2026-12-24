@@ -1309,7 +1309,7 @@ function SWEP:GetCurrentSpread()
     return self.Primary.Spread * Lerp(self:GetAimProgress(), 1, aimMult) * self:GetStatMult("Spread")
 end
 
-local cvFOVKick = CLIENT and CreateClientConVar("cl_sandswep_fovkick", "1", true, false, "Camera FOV kick when firing while aiming", 0, 3)
+local cvFOVKick = CLIENT and GetConVar("cl_sandswep_fovkick")
 
 function SWEP:GetFOVKick()
     local kickStart = self._fovKickT
@@ -1368,12 +1368,9 @@ function SWEP:TranslateFOV(fov)
     return out
 end
 
-local cvAdsSens, cvScopeSens, cvScopeMatch
-if CLIENT then
-    cvAdsSens    = CreateClientConVar("cl_sandswep_ads_sens", "1", true, false, "Aim sensitivity", 0.1, 2)
-    cvScopeSens  = CreateClientConVar("cl_sandswep_scope_sens", "1", true, false, "Scope sensitivity", 0.1, 2)
-    cvScopeMatch = CreateClientConVar("cl_sandswep_scope_sens_match", "0.5", true, false, "Scope zoom compensation (0-1)", 0, 1)
-end
+local cvAdsSens = CLIENT and GetConVar("cl_sandswep_ads_sens")
+local cvScopeSens = CLIENT and GetConVar("cl_sandswep_scope_sens")
+local cvScopeMatch = CLIENT and GetConVar("cl_sandswep_scope_sens_match")
 
 function SWEP:AdjustMouseSensitivity()
     local blend = self:GetAimProgress()
@@ -1429,7 +1426,7 @@ function SWEP:GetSightMagnification(sight)
     return zoom.cur
 end
 
-local cvDebugZoom = CLIENT and CreateClientConVar("cl_sandswep_debug_zoom", "0", false, false, "Debug: remove the variable zoom limit", 0, 1)
+local cvDebugZoom = CLIENT and GetConVar("cl_sandswep_debug_zoom")
 
 function SWEP:StepSightZoom(sight, dir)
     if self.ZoomHandStep and self:ZoomHandStep(sight, dir) then return end

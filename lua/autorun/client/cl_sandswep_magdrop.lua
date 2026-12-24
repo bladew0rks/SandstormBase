@@ -1,7 +1,7 @@
 SandSwep = SandSwep or {}
 
-local cvDrop = CreateClientConVar("cl_sandswep_magdrop", "1", true, false, "Quick reloads drop the mag", 0, 1)
-local cvLife = CreateClientConVar("cl_sandswep_magdrop_life", "30", true, false, "Dropped mag lifetime (s)", 1, 300)
+local cvDrop = GetConVar("cl_sandswep_magdrop")
+local cvLife = GetConVar("cl_sandswep_magdrop_life")
 
 local MAX_MAGS = 24
 local FADE = 2

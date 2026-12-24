@@ -1,13 +1,9 @@
 local Shared = SandSwep.BaseShared
 local RegisterAction = Shared.RegisterAction
 
-local FLAGS = bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY)
-local cvChance = CreateConVar("sv_sandswep_malfunctions", "1", FLAGS,
-    "Malfunction chance multiplier for weapons that support malfunctions (0 = off)", 0, 100)
-local cvWear = CreateConVar("sv_sandswep_durability_wear", "1", FLAGS,
-    "Durability lost per shot multiplier (0 = weapons never wear)", 0, 100)
-local cvStart = CreateConVar("sv_sandswep_durability_start", "100", FLAGS,
-    "Durability of newly spawned weapons that support malfunctions, in percent", 1, 100)
+local cvChance = GetConVar("sv_sandswep_malfunctions")
+local cvWear = GetConVar("sv_sandswep_durability_wear")
+local cvStart = GetConVar("sv_sandswep_durability_start")
 
 local MALF_NONE, MALF_MISFIRE, MALF_FEED = Shared.MALF_NONE, Shared.MALF_MISFIRE, 2
 local MALF_KEYS = { "misfire", "feed", "shell", "softslide", "hardslide" }

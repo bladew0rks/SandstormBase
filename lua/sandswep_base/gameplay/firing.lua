@@ -1,18 +1,10 @@
 -- Firing
 
-local SV_FLAGS = bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY)
 local MALF_MISFIRE = SandSwep.BaseShared.MALF_MISFIRE
 
-local cvRecoilMult = CreateConVar("sv_sandswep_recoil_mult", "1", SV_FLAGS,
-    "Recoil multiplier for all weapons", 0, 10)
-local cvCrouchRecoil = CreateConVar("sv_sandswep_crouch_recoil", "0.75", SV_FLAGS,
-    "Recoil multiplier while crouched (1 = no reduction)", 0, 1)
-CreateConVar("sv_sandswep_freeaim", "1", SV_FLAGS,
-    "Free aim: the gun moves inside an aim cone before the camera follows", 0, 1)
-CreateConVar("sv_sandswep_freeaim_scale", "1", SV_FLAGS,
-    "Free aim cone size", 0, 3)
-local cvDamageMult = CreateConVar("sv_sandswep_damage_mult", "1", SV_FLAGS,
-    "Bullet damage multiplier for all weapons", 0, 10)
+local cvRecoilMult = GetConVar("sv_sandswep_recoil_mult")
+local cvCrouchRecoil = GetConVar("sv_sandswep_crouch_recoil")
+local cvDamageMult = GetConVar("sv_sandswep_damage_mult")
 
 local UNITS_PER_METER = 39.37
 
@@ -309,8 +301,7 @@ local BARREL_MIN_DOT = math.cos(math.rad(80))
 local BARREL_STALE = 0.5
 local BARREL_ADS_OFFSET = 0.45
 
-local cvBarrel = CreateConVar("sv_sandswep_barrelbullets", "1", SV_FLAGS,
-    "Bullets from the barrel", 0, 1)
+local cvBarrel = GetConVar("sv_sandswep_barrelbullets")
 
 function SWEP:SetBarrelData(pos, dir, tilt)
     local barrel = self._barrel

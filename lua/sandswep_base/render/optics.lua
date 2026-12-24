@@ -1,6 +1,6 @@
 if not CLIENT then return end
 
-local cvPIPRes = CreateClientConVar("cl_sandswep_scope_resolution", "0.75", true, false, "Scope resolution (fraction of screen height)", 0.25, 1)
+local cvPIPRes = GetConVar("cl_sandswep_scope_resolution")
 local STABLE_OVERSCAN = 1.5
 
 local PIP_STEP = 64
@@ -426,7 +426,7 @@ local reticleEnts = {}
 local reticleBounds = Vector(4096, 4096, 4096)
 
 local reticleRetry, reticleWarned = {}, {}
-local cvDebugReticle = CreateClientConVar("cl_sandswep_debug_reticle", "0", false, false, "Debug: print reticle model sizing once a second", 0, 1)
+local cvDebugReticle = GetConVar("cl_sandswep_debug_reticle")
 local reticleDebugAt = 0
 
 local function ReticleFail(path, why)

@@ -1,7 +1,6 @@
 SandSwep = SandSwep or {}
 
-local cvDamage = CreateConVar("sv_sandswep_vehicle_damage", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
-    "Multiplies launcher damage to vehicles and helicopters", 0, 10)
+local cvDamage = GetConVar("sv_sandswep_vehicle_damage")
 
 if CLIENT then return end
 

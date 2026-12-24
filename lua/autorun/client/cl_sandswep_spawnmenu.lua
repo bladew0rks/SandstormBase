@@ -1,4 +1,4 @@
-local cvEnable = CreateClientConVar("cl_sandswep_spawnmenu", "1", true, false, "SandSwep weapon tabs in the spawnmenu (spawnmenu_reload to apply)", 0, 1)
+local cvEnable = GetConVar("cl_sandswep_spawnmenu")
 
 local ICON_DIR = "sandswep/hud/weapons/icon/"
 local TILE_W, TILE_H, GAP = 168, 100, 4

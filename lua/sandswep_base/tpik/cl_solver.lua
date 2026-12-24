@@ -746,7 +746,7 @@ local HAND_DROP_START = -2
 local HAND_DROP_END = 6
 local TWIST_LIMIT = 90
 local TWIST_RESET_FRAMES = 5
-local cvUlnaWeight = CreateClientConVar("cl_sandswep_tpik_ulna_twist", "0.5", true, false, "Share of the hand roll carried by the forearm twist bone", 0, 1)
+local cvUlnaWeight = GetConVar("cl_sandswep_tpik_ulna_twist")
 local ulnaWeight = cvUlnaWeight:GetFloat()
 cvars.AddChangeCallback("cl_sandswep_tpik_ulna_twist", function() ulnaWeight = cvUlnaWeight:GetFloat() end, "SandTPIK.Cache")
 

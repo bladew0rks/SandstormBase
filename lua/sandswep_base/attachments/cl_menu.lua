@@ -2,7 +2,7 @@ local Internal = SandSwep.AttInternal
 local Fonts = Internal.Fonts
 local RemovePreview = Internal.RemovePreview
 
-local cvMenuToggle = CreateClientConVar("cl_sandswep_customize_toggle", "0", true, false, "Press the context menu key to open and close the customization menu", 0, 1)
+local cvMenuToggle = GetConVar("cl_sandswep_customize_toggle")
 local GUN_SPAN = 0.64
 local MENU_GUN_LENGTH = 34
 

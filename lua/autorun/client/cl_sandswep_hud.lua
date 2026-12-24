@@ -1,11 +1,11 @@
 local VisualFrameTime = SandSwep.VisualFrameTime
 
-local cvEnable = CreateClientConVar("cl_sandswep_hud", "1", true, false, "Sandstorm HUD")
-local cvHealth = CreateClientConVar("cl_sandswep_hud_health", "1", true, false, "Health and armour bars")
-local cvShow   = CreateClientConVar("cl_sandswep_hud_show_time", "3", true, false, "Seconds the HUD stays up", 0, 30)
-local cvMode   = CreateClientConVar("cl_sandswep_hud_show_firemode", "1", true, false, "Show fire mode changes")
-local cvAlways = CreateClientConVar("cl_sandswep_hud_always", "0", true, false, "Never hide the HUD")
-local cvScale  = CreateClientConVar("cl_sandswep_hud_scale", "1", true, false, "HUD size multiplier", 0.5, 2)
+local cvEnable = GetConVar("cl_sandswep_hud")
+local cvHealth = GetConVar("cl_sandswep_hud_health")
+local cvShow   = GetConVar("cl_sandswep_hud_show_time")
+local cvMode   = GetConVar("cl_sandswep_hud_show_firemode")
+local cvAlways = GetConVar("cl_sandswep_hud_always")
+local cvScale  = GetConVar("cl_sandswep_hud_scale")
 
 -- Palette
 

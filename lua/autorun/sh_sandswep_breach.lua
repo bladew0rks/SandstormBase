@@ -1,9 +1,8 @@
 SandSwep = SandSwep or {}
 
-local FLAGS = bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY)
-local cvShotgun = CreateConVar("sv_sandswep_shotgun_breach", "1", FLAGS, "Shotguns blow doors off their hinges at close range", 0, 1)
-local cvExplosive = CreateConVar("sv_sandswep_explosive_breach", "1", FLAGS, "SandSwep explosives blow doors off their hinges", 0, 1)
-local cvRespawn = CreateConVar("sv_sandswep_breach_respawn", "30", FLAGS, "Seconds until a breached door respawns (0 = never)", 0, 600)
+local cvShotgun = GetConVar("sv_sandswep_shotgun_breach")
+local cvExplosive = GetConVar("sv_sandswep_explosive_breach")
+local cvRespawn = GetConVar("sv_sandswep_breach_respawn")
 
 SandSwep.BreachShotgunRange = 120
 SandSwep.BreachBlastMinDamage = 20

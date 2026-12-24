@@ -1,8 +1,6 @@
 -- Sight editor (client): sandswep_sighteditor
 
 if CLIENT then
-    CreateClientConVar("cl_sandswep_ads_toggle", "0", true, true, "Toggle aim")
-
     concommand.Add("sandswep_sighteditor", function()
         local ply = LocalPlayer()
         local wep = IsValid(ply) and ply:GetActiveWeapon()
@@ -325,13 +323,8 @@ if SERVER then
 end
 
 if CLIENT then
-    CreateClientConVar("cl_sandswep_doubletap_delay", "0.3", true, true,
-        "Double tap window for binds with the same key in both slots", 0.05, 1)
-
-    local function KeyConVar(name, default, help)
-        local cv = CreateClientConVar("cl_sandswep_key_" .. name, default, true, false, help)
-        local code = CreateClientConVar("cl_sandswep_keycode_" .. name, "0", false, true,
-            "internal: key code for cl_sandswep_key_" .. name)
+    for _, name in ipairs(SandSwep.KeyBinds) do
+        local cv = GetConVar("cl_sandswep_key_" .. name)
 
         local function sync()
             local key = string.Trim(string.lower(cv:GetString()))
@@ -347,23 +340,6 @@ if CLIENT then
         cvars.AddChangeCallback("cl_sandswep_key_" .. name, sync, "SandSwep_Key")
         hook.Add("InitPostEntity", "SandSwep_Key_" .. name, sync)
         timer.Simple(0, sync)       -- also after a Lua refresh
-    end
-
-    local keyDefaults = {
-        { "firemode", "x", "Fire mode key" },
-        { "safety", "b", "Safety key" },
-        { "melee", "mouse3", "Melee key" },
-        { "gl", "g", "Grenade launcher key" },
-        { "bipod", "h", "Bipod key" },
-        { "pointaim", "mouse4", "Point aim key (while aiming)" },
-        { "inspect", "l", "Inspect key (checks and clears a malfunction when jammed)" },
-        { "chambercheck", "k", "Chamber check key" },
-        { "firemodecheck", "j", "Fire mode check key" },
-    }
-
-    for _, entry in ipairs(keyDefaults) do
-        KeyConVar(entry[1], entry[2], entry[3])
-        KeyConVar(entry[1] .. "2", "", entry[3] .. ", second slot (same key = double tap, other key = combo)")
     end
 end
 

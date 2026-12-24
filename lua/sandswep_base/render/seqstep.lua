@@ -2,9 +2,9 @@ if not CLIENT then return end
 
 local Developer = SandSwep.BaseShared.Developer
 
-local cvStep = CreateClientConVar("cl_sandswep_debug_seqstep", "0", false, false, "Hold the viewmodel on a chosen sequence frame (needs developer 1)", 0, 1)
-local cvSeq = CreateClientConVar("cl_sandswep_debug_seq", "", false, false, "Sequence held by the sequence stepper")
-local cvFrame = CreateClientConVar("cl_sandswep_debug_frame", "0", false, false, "Frame held by the sequence stepper", 0, 10000)
+local cvStep = GetConVar("cl_sandswep_debug_seqstep")
+local cvSeq = GetConVar("cl_sandswep_debug_seq")
+local cvFrame = GetConVar("cl_sandswep_debug_frame")
 
 function SandSwep.SeqStepLastFrame(vm, name)
     local data = SandSwep.GetSequenceData(vm:GetModel(), name)

@@ -2,8 +2,8 @@ local VisualFrameTime = SandSwep.VisualFrameTime
 
 if not CLIENT then return end
 
-local cvShells = CreateClientConVar("cl_sandswep_shells", "1", true, false, "Casings", 0, 1)
-local cvShellLife = CreateClientConVar("cl_sandswep_shell_life", "15", true, false, "Casing lifetime (s)", 0, 120)
+local cvShells = GetConVar("cl_sandswep_shells")
+local cvShellLife = GetConVar("cl_sandswep_shell_life")
 
 local MAX_SHELLS = 90
 local GRAVITY = 600

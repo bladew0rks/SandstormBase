@@ -318,8 +318,7 @@ function SWEP:GetMags()
     return self._mags
 end
 
-local cvMagazines = CreateConVar("sv_sandswep_magazines", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
-    "Track individual magazines (0 = spare rounds pool into full mags; quick reloads still drop the old mag)", 0, 1)
+local cvMagazines = GetConVar("sv_sandswep_magazines")
 
 if SERVER then
     cvars.AddChangeCallback("sv_sandswep_magazines", function()

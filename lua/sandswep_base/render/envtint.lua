@@ -1,6 +1,6 @@
 if not CLIENT then return end
 
-local cvScale = CreateClientConVar("cl_sandswep_envtint", "1", true, false, "Strength of weapon reflections (they also follow the light level around you)", 0, 4)
+local cvScale = GetConVar("cl_sandswep_envtint")
 
 local FLOOR, GAIN, RATE = 0.1, 2.5, 6
 local frame, level = -1, 1

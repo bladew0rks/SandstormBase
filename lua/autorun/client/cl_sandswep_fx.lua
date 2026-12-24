@@ -1,7 +1,7 @@
 SandSwepFX = SandSwepFX or {}
 local FX = SandSwepFX
 
-local cvLight = CreateClientConVar("cl_sandswep_muzzlefx_light", "1", true, false, "Muzzle flash dynamic light", 0, 1)
+local cvLight = GetConVar("cl_sandswep_muzzlefx_light")
 
 local RIFLE_TP = { "ps_muzzleflash_rifle_tp_01", "ps_muzzleflash_rifle_xshape_tp_01", "ps_muzzleflash_rifle_smoke_tp_01" }
 local SIDEARM_TP = { "ps_muzzleflash_sidearm_tp_01", "ps_muzzleflash_sidearm_tp_02", "ps_muzzleflash_m9_03" }

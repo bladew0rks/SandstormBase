@@ -1,9 +1,4 @@
-local cvReloadSpeed = CreateConVar("sv_sandswep_reload_speed", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
-    "Reload speed multiplier for all weapons", 0.1, 5)
-
-if CLIENT then
-    CreateClientConVar("cl_sandswep_fast_reload", "0", true, true, "Quick reload: 0 = double-tap reload, 1 = always, 2 = when empty", 0, 2)
-end
+local cvReloadSpeed = GetConVar("sv_sandswep_reload_speed")
 
 function SWEP:GetReloadSpeed()
     return math.max((self.ReloadSpeed or 1) * self:GetStatMult("ReloadSpeed") * cvReloadSpeed:GetFloat(), 0.01)

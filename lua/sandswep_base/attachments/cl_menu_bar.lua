@@ -366,7 +366,7 @@ local ICON_LOADS = 8
 local icons = {}
 local iconsBroken = false
 local iconRT
-local cvIcons = CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachment menu icons from cached images", 0, 1)
+local cvIcons = GetConVar("cl_sandswep_menu_iconcache")
 
 local function IconPath(slotName, id, skin)
     local view = views[slotName .. "|" .. id]

@@ -1,9 +1,7 @@
 local VisualFrameTime = SandSwep.VisualFrameTime
 
-local cvKey  = CreateClientConVar("cl_sandswep_key_tactical", "", true, false,
-    "Laser / light key (empty = flashlight bind)")
-local cvHold = CreateClientConVar("cl_sandswep_tacmenu_hold", "0.22", true, false,
-    "Hold time for the laser / light menu", 0.05, 1)
+local cvKey  = GetConVar("cl_sandswep_key_tactical")
+local cvHold = GetConVar("cl_sandswep_tacmenu_hold")
 
 local UI = include("sandswep_base/ui/cl_ui.lua")
 local COL_TEXT, COL_DIM, COL_BG, COL_BG_HI = UI.COL_TEXT, UI.COL_DIM, UI.COL_BG, UI.COL_BG_HI

@@ -1,7 +1,6 @@
 local Shared = SandSwep.BaseShared
 local RELOAD_NONE, STAGE_NONE, STAGE_MAGOUT = Shared.RELOAD_NONE, Shared.STAGE_NONE, Shared.STAGE_MAGOUT
-local cvFirstDraw = CreateConVar("sv_sandswep_first_draw", "1", bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY),
-    "Play the first draw animation the first time a weapon is equipped (0 = always the normal draw)", 0, 1)
+local cvFirstDraw = GetConVar("sv_sandswep_first_draw")
 
 -- Input / think
 

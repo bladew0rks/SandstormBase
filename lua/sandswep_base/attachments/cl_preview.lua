@@ -139,6 +139,20 @@ local function AddPreviewAttachments(preview, wep, gun)
     end
 end
 
+local BARREL_REACH = 1.15
+local BARREL_RADIUS = 0.25
+
+local function IsAlongBarrel(pos, origin, muzzle)
+    if not origin or not muzzle then return false end
+
+    local barrel = muzzle - origin
+    local length = barrel:Length()
+    if length < 4 then return false end
+
+    local along = math.Clamp((pos - origin):Dot(barrel) / (length * length), 0, BARREL_REACH)
+    return pos:Distance(origin + barrel * along) < length * BARREL_RADIUS
+end
+
 local function FramePreview(preview, gun)
     local points = {}
     for bone = 0, gun:GetBoneCount() - 1 do
@@ -166,12 +180,18 @@ local function FramePreview(preview, gun)
     end
     table.sort(dists)
 
+    local muzzleId = gun:LookupAttachment("muzzle")
+    local muzzleAtt = muzzleId and muzzleId > 0 and gun:GetAttachment(muzzleId)
+    local muzzlePos = muzzleAtt and muzzleAtt.Pos
+
     local limit = math.max((dists[math.ceil(#dists * 0.75)] or 20) * 2.2, 12)
     local mins, maxs = Vector(1e9, 1e9, 1e9), Vector(-1e9, -1e9, -1e9)
     for _, point in ipairs(points) do
         if point.dist > limit then
-            gun:ManipulateBoneScale(point.bone, HIDDEN)
-            preview.hidden[point.bone] = true
+            if not IsAlongBarrel(point.pos, refPos, muzzlePos) then
+                gun:ManipulateBoneScale(point.bone, HIDDEN)
+                preview.hidden[point.bone] = true
+            end
         else
             local pos = point.pos
             mins.x, mins.y, mins.z = math.min(mins.x, pos.x), math.min(mins.y, pos.y), math.min(mins.z, pos.z)
@@ -183,8 +203,6 @@ local function FramePreview(preview, gun)
     preview.center = (mins + maxs) * 0.5
 
     local fwd
-    local muzzleId = gun:LookupAttachment("muzzle")
-    local muzzleAtt = muzzleId and muzzleId > 0 and gun:GetAttachment(muzzleId)
     if muzzleAtt then
         fwd = muzzleAtt.Pos - preview.center
         fwd.z = 0

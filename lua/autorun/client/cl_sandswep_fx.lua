@@ -35,6 +35,7 @@ FX.Weapons = {
     weapon_sand_fal = { fp = { "ps_muzzleflash_m16_01", "ps_muzzleflash_m16_02" }, tp = RIFLE_TP, supp = LARGE },
     weapon_sand_g3a3 = { fp = { "ps_muzzleflash_m16_01", "ps_muzzleflash_m16_02" }, tp = RIFLE_TP, supp = LARGE },
     weapon_sand_mk17 = { fp = { "ps_muzzleflash_m16_01", "ps_muzzleflash_m16_02" }, tp = RIFLE_TP, supp = LARGE },
+    weapon_sand_ace52 = { fp = { "ps_muzzleflash_m16_01", "ps_muzzleflash_m16_02" }, tp = RIFLE_TP, supp = LARGE },
     weapon_sand_sks = { fp = AK47, tp = RIFLE_TP, supp = LARGE },
     weapon_sand_garand = { fp = { "ps_muzzleflash_mosin_01" }, tp = { "ps_muzzleflash_rifle_tp_01" }, supp = LARGE },
     weapon_sand_mdr = { fp = { "ps_muzzleflash_m16_01", "ps_muzzleflash_m16_02" }, tp = RIFLE_TP, supp = LARGE },

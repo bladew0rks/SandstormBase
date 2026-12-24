@@ -195,6 +195,20 @@ function SWEP:InsertRound()
     return true
 end
 
+function SWEP:GetInsertCount()
+    if not self:CanInsertRound() then return 0 end
+
+    local loose = 0
+    for _, rounds in ipairs(self:GetMags()) do loose = loose + rounds end
+
+    return math.min(loose, self:GetMagSize() + self:ChamberBonus() - self:Clip1())
+end
+
+function SWEP:InsertEndLoads()
+    local entry = self:GetAnimEntry("insert_end")
+    return not self.Tubes and entry ~= nil and entry.RoundIn ~= nil
+end
+
 function SWEP:PlayInsertPhase(name, phase, mark, eject)
     local speed = self:GetReloadSpeed()
     if self.InsertAnimVariant then name = self:InsertAnimVariant(name) end
@@ -232,6 +246,9 @@ function SWEP:StartInsertReload()
     local spent = self:GetMagSize() + self:ChamberBonus() - self:Clip1()
     if not clip and not empty and self:HasAnim("insert_start_" .. spent) then name = "insert_start_" .. spent end
 
+    local single = not clip and empty and self:HasAnim("insert_single") and self:GetInsertCount() == 1
+    if single then name = "insert_single" end
+
     self:CancelBoltCycle()
     if self:TubeFull() then self:SwapTubes() end
 
@@ -241,7 +258,7 @@ function SWEP:StartInsertReload()
     self:SetInsertStop(false)
     self:SetReloadState(RELOAD_INSERT)
     self:SetReloadEmpty(empty)
-    if not self:PlayInsertPhase(name, clip and INSERT_CLIP or INSERT_START, mark, empty or live) then
+    if not self:PlayInsertPhase(name, clip and INSERT_CLIP or (single and INSERT_END or INSERT_START), mark, empty or live) then
         self:SetReloadState(RELOAD_NONE)
         return
     end
@@ -276,7 +293,7 @@ end
 
 function SWEP:InsertReloadEvent()
     local phase = self:GetInsertPhase()
-    if phase == INSERT_LOOP or phase == INSERT_START then
+    if phase == INSERT_LOOP or phase == INSERT_START or phase == INSERT_END then
         self:InsertRound()
     elseif phase == INSERT_CLIP then
         for _ = 1, self.ClipRounds or 5 do
@@ -294,7 +311,8 @@ function SWEP:AdvanceInsertReload()
         return
     end
 
-    if not self:GetInsertStop() and self:CanInsertRound() then
+    local endLoads = self:InsertEndLoads()
+    if not self:GetInsertStop() and self:CanInsertRound() and not (endLoads and self:GetInsertCount() == 1) then
         if self:TubeFull() and self:HasAnim("insert_tubeswap") and self:PlayInsertPhase("insert_tubeswap", INSERT_SWAP) then
             self:SwapTubes()
             return
@@ -303,7 +321,7 @@ function SWEP:AdvanceInsertReload()
         if self:PlayInsertPhase("insert", INSERT_LOOP, "RoundIn") then return end
     end
 
-    if self:PlayInsertPhase("insert_end", INSERT_END) then return end
+    if self:PlayInsertPhase("insert_end", INSERT_END, endLoads and "RoundIn" or nil) then return end
 
     self:SetReloadState(RELOAD_NONE)
     self:SetInsertPhase(0)

@@ -801,6 +801,10 @@ SandSwep.RegisterAttachment("muzzle_m110_supp", {
 SandSwep.RegisterAttachment("optic_m110scope", {
     Name = "M110 Scope (3.5-10x)", Slot = "optic",
     Model = "models/weapons/sandswep/attachments/a_m110scope.mdl",
+    Skins = {
+        { Name = "Black", Color = Color(30, 30, 30),    Skin = 0 },
+        { Name = "Tan",   Color = Color(176, 150, 108), Skin = 1 },
+    },
     Bodygroups = { sights = 1 },
     SightPose = "m110scope",
     Sights = {

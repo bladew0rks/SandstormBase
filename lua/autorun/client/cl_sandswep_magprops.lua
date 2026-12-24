@@ -22,6 +22,7 @@ local MAGPROPS = {
     ["models/weapons/sandswep/v_sand_garand.mdl"] = { [0] = { "models/weapons/sandswep/mags/garand_clip.mdl", "rifle_metal" } },
     ["models/weapons/sandswep/v_sand_mdr.mdl"] = { [0] = { "models/weapons/sandswep/mags/mdr_mag20.mdl", "rifle_metal" }, [1] = { "models/weapons/sandswep/mags/mdr_mag30.mdl", "rifle_metal" } },
     ["models/weapons/sandswep/v_sand_tavor7.mdl"] = { [0] = { "models/weapons/sandswep/mags/tavor7_mag20.mdl", "rifle_metal" } },
+    ["models/weapons/sandswep/v_sand_ace52.mdl"] = { [0] = { "models/weapons/sandswep/mags/ace52_mag20.mdl", "rifle_metal" }, [1] = { "models/weapons/sandswep/mags/ace52_mag30.mdl", "rifle_metal" } },
 }
 SandSwep.MagProps = SandSwep.MagProps or {}
 for k, v in pairs(MAGPROPS) do SandSwep.MagProps[k] = v end

@@ -65,8 +65,7 @@ function SWEP:PostDrawViewModel(vm)
     self:UpdateVMAttachmentModels(vm)
     self:ApplyVMAttRounds()
 
-    cvSightDev = cvSightDev or GetConVar("cl_sandswep_sightdev")
-    local aimT = (cvSightDev and cvSightDev:GetBool()) and 1 or self:GetAimProgress()
+    local aimT = cvSightDev:GetBool() and 1 or self:GetAimProgress()
     local active = self:GetActiveSight()
 
     self:DrawVMAttachments(vm, active, aimT)

@@ -1119,13 +1119,10 @@ function SWEP:SetAimState(aim)
 end
 
 local ADS_TOGGLE_POLL = 0.25
-local cvAdsToggle
+local cvAdsToggle = CLIENT and GetConVar("cl_sandswep_ads_toggle")
 
 function SWEP:WantsAimToggle(owner)
-    if CLIENT then
-        cvAdsToggle = cvAdsToggle or GetConVar("cl_sandswep_ads_toggle")
-        return cvAdsToggle ~= nil and cvAdsToggle:GetBool()
-    end
+    if CLIENT then return cvAdsToggle:GetBool() end
 
     local ct, last = CurTime(), self._adsToggleAt
     if self._adsToggleOwner ~= owner or not last or math.abs(ct - last) >= ADS_TOGGLE_POLL then

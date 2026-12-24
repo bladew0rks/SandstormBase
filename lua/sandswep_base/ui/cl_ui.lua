@@ -15,10 +15,9 @@ UI.MAT_CROSS = Material("sandswep/ui/cross.png", "smooth mips")
 local MAT_LINES = {}
 for width = 1, 6 do MAT_LINES[width] = Material("sandswep/ui/line" .. width .. ".png", "smooth") end
 
-local cvScale
+local cvScale = GetConVar("cl_sandswep_hud_scale")
 function UI.S(x)
-    cvScale = cvScale or GetConVar("cl_sandswep_hud_scale")
-    return math.max(1, math.Round(x * (ScrH() / 1080) * (cvScale and cvScale:GetFloat() or 1)))
+    return math.max(1, math.Round(x * (ScrH() / 1080) * cvScale:GetFloat()))
 end
 
 local widths = {}

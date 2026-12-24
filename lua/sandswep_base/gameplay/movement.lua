@@ -152,8 +152,7 @@ function SWEP:GetBipodPose()
     local owner = self:GetOwner()
     local centred
     if CLIENT then
-        cvBipodCentred = cvBipodCentred or GetConVar("cl_sandswep_bipod_centered")
-        centred = cvBipodCentred and cvBipodCentred:GetBool()
+        centred = cvBipodCentred:GetBool()
     elseif IsValid(owner) and owner:IsPlayer() then
         centred = owner:GetInfoNum("cl_sandswep_bipod_centered", 0) ~= 0
     end

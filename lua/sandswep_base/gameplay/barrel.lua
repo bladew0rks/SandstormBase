@@ -13,12 +13,11 @@ if CLIENT then
     local localPosScratch, localDirScratch = Vector(), Vector()
     local aimAngScratch = Angle()
     local muzzleMat = Matrix()
-    local cvCrosshair
+    local cvCrosshair = GetConVar("cl_sandswep_crosshair")
 
     local function NeedsFrameAccurateBarrel(wep)
         if not wep.DeadzoneActive or not wep:DeadzoneActive() then return false end
-        cvCrosshair = cvCrosshair or GetConVar("cl_sandswep_crosshair")
-        if cvCrosshair and not cvCrosshair:GetBool() then return false end
+        if not cvCrosshair:GetBool() then return false end
         return not wep:IsSafe() and not wep:IsReloading() and wep:GetAimProgress() <= 0.1
     end
 

@@ -1163,6 +1163,27 @@ local function ApplyKick(wep, pos, ang, axes, eyePos, st)
     return pos
 end
 
+local worldAxes = {}
+
+function SWEP:ApplyWorldKick(pos, ang, right, fwd, up, aimT, shot)
+    if not self.VMRecoil then return pos end
+
+    local vmk, vmkClip, kickCam, kickFov = self._vmk, self._vmkClip, self._kickCam, self._kickFov
+    local clip = self:Clip1()
+    self._vmk, self._vmkClip = self._vmkWorld, shot and clip + 1 or clip
+
+    local kick = VMKick(self, aimT)
+    local state = self._vmk
+    if state and state.spring then state.climbP, state.climbY = 0, 0 end
+
+    self._vmkWorld = state
+    self._vmk, self._vmkClip, self._kickCam, self._kickFov = vmk, vmkClip, kickCam, kickFov
+    if not kick then return pos end
+
+    worldAxes[1], worldAxes[2], worldAxes[3] = right, fwd, up
+    return ApplyKick(self, pos, ang, worldAxes, pos, kick)
+end
+
 function SWEP:ComputeViewModelPosition(pos, ang)
     local inAng = ang
     local eyePos = pos

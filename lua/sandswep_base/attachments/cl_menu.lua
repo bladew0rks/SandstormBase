@@ -157,17 +157,7 @@ local function FrameTarget()
     return frameTarget
 end
 
-local function PixelBounds(camPos, ang, fov, viewWidth, viewHeight, draw)
-    render.PushRenderTarget(FrameTarget())
-    render.Clear(255, 0, 255, 255, true, true)
-    cam.Start3D(camPos, ang, fov, 0, 0, viewWidth, viewHeight, 4, 4096)
-        render.SuppressEngineLighting(true)
-        render.ResetModelLighting(1, 1, 1)
-        render.SetColorModulation(1, 1, 1)
-        render.SetBlend(1)
-        draw()
-        render.SuppressEngineLighting(false)
-    cam.End3D()
+local function ScanBounds(viewWidth, viewHeight)
     render.CapturePixels()
 
     local left, top, right, bottom = math.huge, math.huge, -1, -1
@@ -180,10 +170,27 @@ local function PixelBounds(camPos, ang, fov, viewWidth, viewHeight, draw)
             end
         end
     end
-    render.PopRenderTarget()
 
     if right < 0 then return end
     return { left = left, top = top, right = right + 1, bottom = bottom + 1 }
+end
+
+local function PixelBounds(camPos, ang, fov, viewWidth, viewHeight, draw)
+    render.PushRenderTarget(FrameTarget())
+    render.Clear(255, 0, 255, 255, true, true)
+    cam.Start3D(camPos, ang, fov, 0, 0, viewWidth, viewHeight, 4, 4096)
+        render.SuppressEngineLighting(true)
+        render.ResetModelLighting(1, 1, 1)
+        render.SetColorModulation(1, 1, 1)
+        render.SetBlend(1)
+        draw()
+        render.SuppressEngineLighting(false)
+    cam.End3D()
+
+    local ok, bounds = pcall(ScanBounds, viewWidth, viewHeight)
+    render.PopRenderTarget()
+
+    return ok and bounds or nil
 end
 
 local function FramingKey(wep)

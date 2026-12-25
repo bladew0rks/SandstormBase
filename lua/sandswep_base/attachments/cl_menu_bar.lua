@@ -72,20 +72,23 @@ end
 
 local readback
 
+local function ReadClear(r, g, b)
+    render.Clear(r, g, b, 255, true, true)
+    render.CapturePixels()
+    return render.ReadPixel(5, 5)
+end
+
 local function ReadbackWorks()
     if readback ~= nil then return readback end
 
     render.PushRenderTarget(MeasureTarget())
-    render.Clear(0, 255, 0, 255, true, true)
-    render.CapturePixels()
-    local r1, g1 = render.ReadPixel(5, 5)
-    render.Clear(255, 0, 255, 255, true, true)
-    render.CapturePixels()
-    local r2, g2 = render.ReadPixel(5, 5)
+    local greenOk, r1, g1 = pcall(ReadClear, 0, 255, 0)
+    local magentaOk, r2, g2 = pcall(ReadClear, 255, 0, 255)
     render.PopRenderTarget()
 
-    readback = g1 > 200 and r1 < 60 and r2 > 200 and g2 < 60
-    measureLog["(readback)"] = string.format("%s, green read %d,%d, magenta read %d,%d", readback and "ok" or "broken", r1, g1, r2, g2)
+    readback = greenOk and magentaOk and r1 ~= nil and r2 ~= nil and g1 > 200 and r1 < 60 and r2 > 200 and g2 < 60
+    measureLog["(readback)"] = string.format("%s, green read %s,%s, magenta read %s,%s", readback and "ok" or "broken",
+        tostring(r1), tostring(g1), tostring(r2), tostring(g2))
 
     return readback
 end
@@ -409,6 +412,11 @@ local function BakeIcon(st)
 
     local thumb, ent = job.thumb, job.thumb.ent
     if not IsValid(ent) or icons[job.key] then return end
+
+    if not ReadbackWorks() then
+        iconsBroken = true
+        return
+    end
 
     iconRT = iconRT or GetRenderTargetEx("sandswep_thumb_icon", ICON_SIZE, ICON_SIZE, RT_SIZE_LITERAL,
         MATERIAL_RT_DEPTH_SEPARATE, 0, 0, IMAGE_FORMAT_RGBA8888)
@@ -1090,12 +1098,12 @@ function Internal.BuildBarMenu(st)
 
         local attKey = wep:GetAttData() .. "|" .. (wep.GetAttSkins and wep:GetAttSkins() or "")
         if attKey ~= self.lastKey then Rebuild() end
-        BakeIcon(st)
 
         SolveBarLayout(st)
     end
 
     frame.Paint = function(self, w, h)
+        BakeIcon(st)
         Internal.DrawMenuBackground(self, w, h)
         Internal.DrawPreviewGun(self, preview, wep, st.rects.gun, w, h)
         DrawBarOverlay(st)

@@ -311,11 +311,35 @@ end
 
 -- Magazine helpers
 
+local MAX_ROUNDS = 9999
+local MAX_SPARE_MAGS = 2000
+local MAG_DATA_LIMIT = 500
+
+local function EncodeMags(list)
+    local parts, length = {}, 0
+    local i = 1
+    while i <= #list do
+        local rounds, count = list[i], 1
+        while list[i + count] == rounds do count = count + 1 end
+
+        local part = count > 1 and rounds .. "x" .. count or tostring(rounds)
+        length = length + #part + 1
+        if length > MAG_DATA_LIMIT then break end
+
+        parts[#parts + 1] = part
+        i = i + count
+    end
+
+    return table.concat(parts, ",")
+end
+
 function SWEP:GetMags()
     local data = self:GetMagData()
     if self._magStr ~= data then
         local parsed = {}
-        for rounds in string.gmatch(data, "%d+") do parsed[#parsed + 1] = tonumber(rounds) end
+        for rounds, count in string.gmatch(data, "(%d+)x?(%d*)") do
+            for _ = 1, tonumber(count) or 1 do parsed[#parsed + 1] = tonumber(rounds) end
+        end
         self._magStr, self._mags = data, parsed
     end
 
@@ -340,7 +364,7 @@ function SWEP:PoolsAmmo()
 end
 
 function SWEP:PoolCap()
-    return self.MaxMags > 0 and self.MaxMags * math.max(self:GetMagSize(), 1) or 9999
+    return self.MaxMags > 0 and self.MaxMags * math.max(self:GetMagSize(), 1) or MAX_ROUNDS
 end
 
 function SWEP:SetMags(mags)
@@ -366,7 +390,7 @@ function SWEP:SetMags(mags)
     end
 
     table.sort(list, function(a, b) return a > b end)
-    self:SetMagData(table.concat(list, ","))
+    self:SetMagData(EncodeMags(list))
 end
 
 function SWEP:GetMagCount()
@@ -408,8 +432,8 @@ function SWEP:HasMagInserted()
 end
 
 function SWEP:HasMagRoom(count)
-    local hardCap = math.floor(480 / (#tostring(self:GetMagSize()) + 1))
-    if count >= hardCap then return false end
+    local limit = math.min(math.ceil(MAX_ROUNDS / math.max(self:GetMagSize(), 1)), MAX_SPARE_MAGS)
+    if count >= limit then return false end
 
     return self.MaxMags <= 0 or count < self.MaxMags
 end

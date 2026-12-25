@@ -423,31 +423,18 @@ function SWEP:Resupply()
     self:SetMags(mags)
 end
 
-function SWEP:AbsorbReserveAmmo()
-    if CLIENT then return end
+function SWEP:AddSpareRounds(rounds)
+    if self:PoolsAmmo() then
+        local have = self:GetSpareRounds()
+        local used = math.max(0, math.min(rounds, self:PoolCap() - have))
+        if used > 0 then self:SetMags({ have + used }) end
 
-    local owner = self:GetOwner()
-    if not IsValid(owner) or not owner:IsPlayer() then return end
-
-    local ammoType = self:GetPrimaryAmmoType()
-    if ammoType < 0 then return end
-
-    local reserve = owner:GetAmmoCount(ammoType)
-    if reserve <= 0 then return end
+        return used
+    end
 
     local size = self:GetMagSize()
     local mags = table.Copy(self:GetMags())
-    local left = reserve
-
-    if self:PoolsAmmo() then
-        local have = self:GetSpareRounds()
-        local used = math.max(0, math.min(reserve, self:PoolCap() - have))
-        if used > 0 then
-            owner:RemoveAmmo(used, ammoType)
-            self:SetMags({ have + used })
-        end
-        return
-    end
+    local left = rounds
 
     for i = 1, #mags do
         if left <= 0 then break end
@@ -465,11 +452,25 @@ function SWEP:AbsorbReserveAmmo()
         left = left - give
     end
 
-    local used = reserve - left
-    if used > 0 then
-        owner:RemoveAmmo(used, ammoType)
-        self:SetMags(mags)
-    end
+    if left < rounds then self:SetMags(mags) end
+
+    return rounds - left
+end
+
+function SWEP:AbsorbReserveAmmo()
+    if CLIENT then return end
+
+    local owner = self:GetOwner()
+    if not IsValid(owner) or not owner:IsPlayer() then return end
+
+    local ammoType = self:GetPrimaryAmmoType()
+    if ammoType < 0 then return end
+
+    local reserve = owner:GetAmmoCount(ammoType)
+    if reserve <= 0 then return end
+
+    local used = self:AddSpareRounds(reserve)
+    if used > 0 then owner:RemoveAmmo(used, ammoType) end
 end
 
 function SWEP:EquipAmmo(ply)

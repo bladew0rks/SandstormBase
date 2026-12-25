@@ -224,18 +224,19 @@ local function WorldFrame(wep, ent, id, fp)
     return worldPos, ahead:Angle()
 end
 
-local function Light(pos, fp)
+local function Light(pos, fp, cfg)
     if not cvLight:GetBool() then return end
 
     local light = DynamicLight(0x5F00 + math.random(0, 63))
     if not light then return end
 
     light.pos = pos
-    light.r, light.g, light.b = LIGHT_COLOR.r, LIGHT_COLOR.g, LIGHT_COLOR.b
+    local color = cfg.LightColor or LIGHT_COLOR
+    light.r, light.g, light.b = color.r, color.g, color.b
     light.brightness = 2
     light.size = fp and 140 or 180
-    light.decay = 2400
-    light.dietime = CurTime() + 0.06
+    light.decay = cfg.LightTime and light.size / cfg.LightTime or 2400
+    light.dietime = CurTime() + (cfg.LightTime or 0.06)
 end
 
 local function PlayFlash(name, ent, id, fp)
@@ -272,7 +273,7 @@ function FX.WeaponShot(wep, thirdPerson)
     local name = suppressed and cfg.supp or Choose(list)
     if name then
         local pos = FX.Play(wep, name, fp)
-        if pos and not suppressed then Light(pos, fp) end
+        if pos and not suppressed then Light(pos, fp, cfg) end
     end
 end
 

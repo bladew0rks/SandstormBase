@@ -354,6 +354,18 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
             "sv_sandswep_flash_tinnitus", "sv_sandswep_flash_slow", "sv_sandswep_frag_damage"})
     end)
 
+    spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_supply", "Supply Boxes", "", "", function(panel)
+        panel:ClearControls()
+        if not ConVarExists("quickloadout_enable") then
+            Warning(panel, "Quick Loadouts is not installed, resupplying will not work")
+        end
+
+        panel:NumSlider("Magazines per resupply", "sv_sandswep_resupply_mags", 1, 10, 0)
+        panel:NumSlider("Ammo box uses", "sv_sandswep_ammobox_uses", 1, 20, 0)
+
+        ResetButton(panel, {"sv_sandswep_resupply_mags", "sv_sandswep_ammobox_uses"})
+    end)
+
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_ballistics", "Ballistics", "", "", function(panel)
         panel:ClearControls()
         panel:CheckBox("Ballistics", "sv_sandswep_ballistics")

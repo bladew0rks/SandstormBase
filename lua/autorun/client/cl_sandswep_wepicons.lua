@@ -73,3 +73,4 @@ hook.Add("PopulateWeapons", "SandSwep_WepIcons", Apply)
 Apply()
 
 list.Set("ContentCategoryIcons", "Sandstorm SWEPs", "vgui/sandswep_logo.png")
+list.Set("ContentCategoryIcons", "Sandstorm", "vgui/sandswep_logo.png")

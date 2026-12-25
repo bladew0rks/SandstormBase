@@ -55,3 +55,7 @@ for _, place in ipairs({ "indoor", "outdoor" }) do
 
     SandSwep.AddSound("SandSwep.BulletBy." .. place, crack, { level = 75, pitch = { 96, 104 }, channel = CHAN_STATIC })
 end
+
+SandSwep.AddSound("SandSwep.Resupply", { "sandstorm/shared/supply/resupply_01.ogg", "sandstorm/shared/supply/resupply_02.ogg", "sandstorm/shared/supply/resupply_03.ogg", "sandstorm/shared/supply/resupply_04.ogg" }, { level = 70, pitch = { 98, 102 } })
+SandSwep.AddSound("SandSwep.LoadoutStart", "sandstorm/shared/supply/loadout_start.ogg", { level = 70, pitch = 100, channel = CHAN_ITEM })
+SandSwep.AddSound("SandSwep.LoadoutEnd", "sandstorm/shared/supply/loadout_end.ogg", { level = 70, pitch = 100, channel = CHAN_ITEM })

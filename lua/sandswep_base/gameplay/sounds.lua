@@ -1,7 +1,5 @@
 -- Sound system
 
-local cvReloadSpeed = GetConVar("sv_sandswep_reload_speed")
-
 local SOUNDSETS = { "reload", "reload_empty", "reload_quick", "reload_quick_empty", "magcheck", "deploy", "ready",
     "gl_reload", "gl_in", "gl_out", "sight", "reload_bolt", "holster", "cycle", "insert_start", "insert_start_empty",
     "insert", "insert_end", "insert_clip", "insert_clip_rare", "tubeswap", "insert_tubeswap",
@@ -226,25 +224,11 @@ function SWEP:PrecacheSounds()
     PrecacheSoundName(self.Primary.DryFireSound)
 end
 
-local function GetSetPitch(name)
-    if not string.find(name, "reload") and not string.find(name, "^insert") and name ~= "magswap" then return 1 end
-    return math.max(cvReloadSpeed:GetFloat(), 1)
-end
-
-local function RandomInRange(value)
-    return istable(value) and math.Rand(value[1], value[2]) or value
-end
-
-function SWEP:PlayEventSound(event, pitchMult)
+function SWEP:PlayEventSound(event)
     if not event.s then return end
     if CLIENT and not IsFirstTimePredicted() then return end
 
-    if pitchMult and pitchMult > 1 then
-        local script = sound.GetProperties(event.s) or {}
-        local pitch = RandomInRange(event.p or script.pitch or 100) * pitchMult
-        self:EmitSound(self:PickSound(script.sound or event.s, event.s), event.l or script.level or 75, math.min(pitch, 255),
-            RandomInRange(event.v or script.volume or 1), script.channel or CHAN_AUTO)
-    elseif event.v or event.p or event.l then
+    if event.v or event.p or event.l then
         self:EmitSound(event.s, event.l or 75, event.p or 100, event.v or 1, CHAN_AUTO)
     else
         self:EmitSound(event.s)
@@ -271,7 +255,7 @@ function SWEP:ProcessSoundSet()
     for _, event in ipairs(events) do
         local eventTime = (event.t or 0) * scale
         if eventTime > last + 1e-4 and eventTime <= elapsed then
-            self:PlayEventSound(event, GetSetPitch(name))
+            self:PlayEventSound(event)
             if eventTime > newLast then newLast = eventTime end
         end
         if eventTime > lastEvent then lastEvent = eventTime end

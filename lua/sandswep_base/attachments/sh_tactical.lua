@@ -1,13 +1,16 @@
-local function HasTactical(wep)
-    return IsValid(wep) and wep.IsSandSwep and wep:GetTacticalCaps() ~= 0
+local cvBlockFlashlight = GetConVar("sv_sandswep_block_flashlight")
+
+local function BlocksFlashlight(wep)
+    if not IsValid(wep) or not wep.IsSandSwep then return false end
+    return cvBlockFlashlight:GetBool() or wep:GetTacticalCaps() ~= 0
 end
 
 hook.Add("PlayerSwitchFlashlight", "SandSwep_Tactical", function(ply, enabled)
-    if enabled and HasTactical(ply:GetActiveWeapon()) then return false end
+    if enabled and BlocksFlashlight(ply:GetActiveWeapon()) then return false end
 end)
 
 hook.Add("PlayerSwitchWeapon", "SandSwep_SuitLightOff", function(ply, _, newWep)
-    if SERVER and HasTactical(newWep) and ply:FlashlightIsOn() then
+    if SERVER and BlocksFlashlight(newWep) and ply:FlashlightIsOn() then
         ply:Flashlight(false)
     end
 end)

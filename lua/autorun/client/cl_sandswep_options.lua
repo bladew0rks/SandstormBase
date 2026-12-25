@@ -334,6 +334,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Launcher damage to vehicles", "sv_sandswep_vehicle_damage", 0, 5, 2)
         panel:NumSlider("Reload speed multiplier", "sv_sandswep_reload_speed", 0.25, 3, 2)
         panel:CheckBox("Don't cancel reload on sprint", "sv_sandswep_sprint_reload")
+        panel:CheckBox("Block suit flashlight when no laser or light is attached", "sv_sandswep_block_flashlight")
         panel:CheckBox("Free aim", "sv_sandswep_freeaim")
         panel:NumSlider("Free aim size", "sv_sandswep_freeaim_scale", 0, 3, 2)
         panel:CheckBox("Track individual magazines", "sv_sandswep_magazines")
@@ -348,7 +349,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
             panel:NumSlider("Grenade damage multiplier", "sv_sandswep_frag_damage", 0, 5, 2)
         end
 
-        ResetButton(panel, {"sv_sandswep_barrelbullets", "sv_sandswep_first_draw", "sv_sandswep_recoil_mult", "sv_sandswep_crouch_recoil", "sv_sandswep_reload_speed", "sv_sandswep_sprint_reload", "sv_sandswep_damage_mult", "sv_sandswep_vehicle_damage",
+        ResetButton(panel, {"sv_sandswep_barrelbullets", "sv_sandswep_first_draw", "sv_sandswep_recoil_mult", "sv_sandswep_crouch_recoil", "sv_sandswep_reload_speed", "sv_sandswep_sprint_reload", "sv_sandswep_block_flashlight", "sv_sandswep_damage_mult", "sv_sandswep_vehicle_damage",
             "sv_sandswep_freeaim", "sv_sandswep_freeaim_scale", "sv_sandswep_magazines",
             "sv_sandswep_session_loadouts", "sv_sandswep_shotgun_breach", "sv_sandswep_explosive_breach", "sv_sandswep_breach_respawn", "sv_sandswep_nvg_allow",
             "sv_sandswep_flash_tinnitus", "sv_sandswep_flash_slow", "sv_sandswep_frag_damage"})

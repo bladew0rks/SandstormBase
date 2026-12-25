@@ -8,6 +8,7 @@ CreateConVar("sv_sandswep_damage_mult", "1", FLAGS, "Bullet damage multiplier fo
 CreateConVar("sv_sandswep_barrelbullets", "1", FLAGS, "Bullets from the barrel", 0, 1)
 CreateConVar("sv_sandswep_reload_speed", "1", FLAGS, "Reload speed multiplier for all weapons", 0.1, 5)
 CreateConVar("sv_sandswep_sprint_reload", "0", FLAGS, "Keep reloading when a sprint starts (0 = sprinting cancels the reload)", 0, 1)
+CreateConVar("sv_sandswep_block_flashlight", "0", FLAGS, "Block the suit flashlight when the weapon has no laser or light attached", 0, 1)
 CreateConVar("sv_sandswep_first_draw", "1", FLAGS, "Play the first draw animation the first time a weapon is equipped (0 = always the normal draw)", 0, 1)
 CreateConVar("sv_sandswep_magazines", "1", FLAGS, "Track individual magazines (0 = spare rounds pool into full mags; quick reloads still drop the old mag)", 0, 1)
 

@@ -632,10 +632,10 @@ local function Strip(parent, gap, step)
     return strip
 end
 
-local function SlotList(wep)
+local function SlotList(wep, filter)
     local slots, list = wep:GetAttachmentSlots(), {}
     for name, slot in pairs(slots) do
-        if wep:SlotAvailable(name) then
+        if wep:SlotAvailable(name) and (not filter or filter(slot)) then
             list[#list + 1] = name
         end
     end
@@ -1008,6 +1008,14 @@ local function DrawBarOverlay(st)
     end
 end
 
+Internal.SlotList, Internal.OpenedSlots, Internal.NoneName = SlotList, OpenedSlots, NoneName
+Internal.DrawThumb, Internal.BakeIcon, Internal.DrawWrapped = DrawThumb, BakeIcon, DrawWrapped
+
+function Internal.ReleaseThumbs()
+    ClearThumbs()
+    SaveGeometry()
+end
+
 function Internal.BuildBarMenu(st)
     local frame, wep, scale, preview = st.frame, st.wep, st.scale, st.preview
 
@@ -1051,7 +1059,7 @@ function Internal.BuildBarMenu(st)
     local function Rebuild()
         Internal.BuildPreview(preview, wep)
         st.slots = wep:GetAttachmentSlots()
-        st.slotList, st.slotDepth = SlotList(wep)
+        st.slotList, st.slotDepth = SlotList(wep, st.SlotFilter)
 
         local keep = {}
         for _, slotName in ipairs(st.slotList) do keep[slotName] = true end
@@ -1066,8 +1074,7 @@ function Internal.BuildBarMenu(st)
 
     local barRemove = frame.OnRemove
     frame.OnRemove = function(self)
-        ClearThumbs()
-        SaveGeometry()
+        Internal.ReleaseThumbs()
         if barRemove then barRemove(self) end
     end
 

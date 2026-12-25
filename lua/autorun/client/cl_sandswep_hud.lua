@@ -680,6 +680,33 @@ local function DrawHealthPanel(ply, alpha)
     end
 end
 
+local styled = {}
+
+local function StyledHUD(wep, ply, alpha, modeAlpha)
+    local kind = CachedKind(wep)
+    local modes, names = FireModeList(wep)
+
+    styled.Weapon, styled.Player, styled.Kind = wep, ply, kind
+    styled.Alpha, styled.ModeAlpha = alpha, modeAlpha
+    styled.Label = wep.HUDAmmoLabel or LABELS[kind] or "MAGS"
+    styled.ShowHealth = cvHealth:GetBool()
+    styled.Notice, styled.NoticeAlpha = notice.shown, math.min(alpha, notice.alpha)
+    styled.FireModes, styled.FireModeNames = modes, names
+    styled.Scale, styled.Smooth = S, Smooth
+
+    styled.Slots, styled.SlotCount, styled.Total = nil, 0, 0
+    if kind == "count" then
+        styled.Total = GrenadeCount(wep)
+    elseif kind == "rounds" or kind == "shells" then
+        styled.Total = wep.GetSpareRounds and wep:GetSpareRounds() or 0
+    else
+        styled.Slots = slots
+        styled.SlotCount, styled.Total = BuildSlots(wep, kind)
+    end
+
+    return styled
+end
+
 local lastPaintFrame, lastPaintTime, lastPaintVia = -1, 0, "never"
 local cvDrawHUD = GetConVar("cl_drawhud")
 local function PaintHUD()
@@ -698,6 +725,12 @@ local function PaintHUD()
     local ply = LocalPlayer()
     local alpha, modeAlpha = UpdateVisibility(wep)
     if alpha <= 0.01 and modeAlpha <= 0.01 then return end
+
+    local style = SandSwep.GetUIStyle and SandSwep.GetUIStyle(wep)
+    if style and style.PaintHUD then
+        style.PaintHUD(StyledHUD(wep, ply, alpha, modeAlpha))
+        return
+    end
 
     DrawWeaponPanel(wep, alpha, modeAlpha)
 

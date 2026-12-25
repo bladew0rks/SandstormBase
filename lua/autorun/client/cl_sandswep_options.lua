@@ -236,10 +236,11 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:CheckBox("Hide default crosshair", "cl_sandswep_hide_crosshair")
         panel:CheckBox("Toggle customization menu", "cl_sandswep_customize_toggle")
         panel:CheckBox("Custom spawnmenu tabs", "cl_sandswep_spawnmenu")
+        panel:CheckBox("Weapon pack HUD and menu styles", "cl_sandswep_pack_styles")
 
         ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
             "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair",
-            "cl_sandswep_customize_toggle", "cl_sandswep_spawnmenu"})
+            "cl_sandswep_customize_toggle", "cl_sandswep_spawnmenu", "cl_sandswep_pack_styles"})
     end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_effects", "Effects", "", "", function(panel)

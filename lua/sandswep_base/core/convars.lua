@@ -42,6 +42,7 @@ CreateClientConVar("cl_sandswep_hud_scale", "1", true, false, "HUD size multipli
 
 CreateClientConVar("cl_sandswep_spawnmenu", "1", true, false, "SandSwep weapon tabs in the spawnmenu (spawnmenu_reload to apply)", 0, 1)
 CreateClientConVar("cl_sandswep_customize_toggle", "0", true, false, "Press the context menu key to open and close the customization menu", 0, 1)
+CreateClientConVar("cl_sandswep_pack_styles", "1", true, false, "Weapon packs may use their own HUD and customization menu", 0, 1)
 CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachment menu icons from cached images", 0, 1)
 
 CreateClientConVar("cl_sandswep_ads_toggle", "0", true, true, "Toggle aim")

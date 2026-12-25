@@ -1,5 +1,6 @@
 AddCSLuaFile()
 AddCSLuaFile("sandswep_base/ui/cl_ui.lua")
+AddCSLuaFile("sandswep_base/ui/cl_styles.lua")
 AddCSLuaFile("sandswep_base/attachments/sh_core.lua")
 AddCSLuaFile("sandswep_base/attachments/sh_definitions.lua")
 AddCSLuaFile("sandswep_base/attachments/sh_tactical.lua")
@@ -17,6 +18,7 @@ include("sandswep_base/attachments/sh_tactical.lua")
 
 if SERVER then return end
 
+include("sandswep_base/ui/cl_styles.lua")
 include("sandswep_base/attachments/cl_menu_style.lua")
 include("sandswep_base/attachments/cl_presets.lua")
 include("sandswep_base/attachments/cl_preview.lua")

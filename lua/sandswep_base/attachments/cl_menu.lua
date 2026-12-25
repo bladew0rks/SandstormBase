@@ -303,16 +303,17 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
 
     cam.Start3D(camPos, ang, fov, 0, 0, w, h, 4, 4096)
         render.SuppressEngineLighting(true)
-        render.ResetModelLighting(0.32, 0.32, 0.34)
-        render.SetModelLighting(BOX_TOP, 0.6, 0.6, 0.58)
+        local light = preview.light or 1
+        render.ResetModelLighting(0.32 * light, 0.32 * light, 0.34 * light)
+        render.SetModelLighting(BOX_TOP, 0.6 * light, 0.6 * light, 0.58 * light)
 
         local keyDir = (camFwd - up * 0.8 + camRight * 0.6):GetNormalized()
         local fillDir = (camFwd - up * 0.2 - camRight * 0.9):GetNormalized()
         local rimDir = (-camFwd - up * 0.4 - camRight * 0.5):GetNormalized()
         render.SetLocalModelLights({
-            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(2.6, 2.45, 2.25), dir = keyDir },
-            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(0.55, 0.6, 0.7), dir = fillDir },
-            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(1.2, 1.25, 1.4), dir = rimDir },
+            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(2.6, 2.45, 2.25) * light, dir = keyDir },
+            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(0.55, 0.6, 0.7) * light, dir = fillDir },
+            { type = MATERIAL_LIGHT_DIRECTIONAL, color = Vector(1.2, 1.25, 1.4) * light, dir = rimDir },
         })
         render.SetColorModulation(1, 1, 1)
         render.SetBlend(1)
@@ -376,7 +377,9 @@ function SandSwep.OpenAttachMenu(wep)
     end
     InstallGunSpin(frame)
 
-    Internal.BuildBarMenu(st)
+    local style = SandSwep.GetUIStyle(wep)
+    local build = style and style.BuildMenu or Internal.BuildBarMenu
+    build(st, Internal)
 end
 
 hook.Add("ContextMenuOpen", "SandSwep_AttachMenu", function()

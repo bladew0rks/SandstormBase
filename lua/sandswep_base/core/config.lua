@@ -107,6 +107,7 @@ SWEP.GLDefaults = {
     Ammo        = "SMG1_Grenade",   -- reserve pool (HL2 SMG grenades)
     StartAmmo   = 3,
     Velocity    = 2600,
+    AlongBarrel = false,
     Damage      = 150,              -- blast damage (HL2 SMG grenade: 100)
     Radius      = 312.5,            -- blast radius (HL2 SMG grenade: 250)
     ArmDistance = 262,

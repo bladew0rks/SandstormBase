@@ -168,13 +168,63 @@ function SWEP:ShootProjectile()
     self:BackBlast(shootPos, aim)
 end
 
-function SWEP:ShootGrenade(owner)
-    self:LaunchGrenade(owner, self.Grenade, SpreadDirection(self:GetAimDirection(), self:GetCurrentSpread(), "sandswep_gl"))
+local ARC_RANGE = 16384
+local ARC_MIN_SPEED = 700
+
+local function ArcSpeed(gravity, far, height, slope)
+    local drop = far * slope - height
+    if drop <= 0 then return math.huge end
+
+    return math.sqrt(gravity * far * far * (1 + slope * slope) / (2 * drop))
 end
 
-function SWEP:LaunchGrenade(owner, cfg, dir)
-    local start, eyeAng = owner:GetShootPos(), owner:EyeAngles()
-    local launchPos = start + dir * 18 - eyeAng:Up() * 3 + eyeAng:Right() * 2
+local function ArcSlope(gravity, far, height, speed)
+    local square = speed * speed
+    local root = square * square - gravity * (gravity * far * far + 2 * height * square)
+    if root < 0 then return end
+
+    return (square - math.sqrt(root)) / (gravity * far)
+end
+
+function SWEP:GetGrenadeStart(owner)
+    local eyeAng = owner:EyeAngles()
+    return owner:GetShootPos() + self:GetAimDirection() * 18 - eyeAng:Up() * 3 + eyeAng:Right() * 2
+end
+
+function SWEP:GetGrenadeShot(owner, cfg)
+    local aim = self:GetAimDirection()
+    local barrel = cfg.AlongBarrel and self:GetBarrelDirection()
+    if not barrel then return aim, cfg.Velocity end
+    if self:GetAimProgress() <= 0.5 then return barrel, cfg.Velocity end
+
+    local eye = owner:GetShootPos()
+    local tr = util.TraceLine({ start = eye, endpos = eye + aim * ARC_RANGE, filter = owner, mask = MASK_SHOT })
+    local way = tr.HitPos - self:GetGrenadeStart(owner)
+    local far, height = way:Length2D(), way.z
+    local gravity = physenv.GetGravity():Length()
+    if not tr.Hit or tr.HitSky or far < 1 or gravity < 1 then return barrel, cfg.Velocity end
+
+    local slope = barrel.z / math.max(barrel:Length2D(), 0.01)
+    local wanted = ArcSpeed(gravity, far, height, slope)
+    local speed = math.Clamp(wanted, math.min(ARC_MIN_SPEED, cfg.Velocity), cfg.Velocity)
+    if speed ~= wanted then
+        slope = ArcSlope(gravity, far, height, speed)
+        if not slope then return barrel, cfg.Velocity end
+    end
+
+    local dir = Vector(way.x / far, way.y / far, slope)
+    dir:Normalize()
+
+    return dir, speed
+end
+
+function SWEP:ShootGrenade(owner)
+    local dir, speed = self:GetGrenadeShot(owner, self.Grenade)
+    self:LaunchGrenade(owner, self.Grenade, SpreadDirection(dir, self:GetCurrentSpread(), "sandswep_gl"), speed)
+end
+
+function SWEP:LaunchGrenade(owner, cfg, dir, speed)
+    local start, launchPos = owner:GetShootPos(), self:GetGrenadeStart(owner)
     local tr = util.TraceLine({
         start = start,
         endpos = launchPos,
@@ -196,7 +246,7 @@ function SWEP:LaunchGrenade(owner, cfg, dir)
 
     nade:Spawn()
     nade.StartPos = start
-    nade:Launch(dir * cfg.Velocity + owner:GetVelocity() * 0.5)
+    nade:Launch(dir * (speed or cfg.Velocity) + owner:GetVelocity() * 0.5)
 end
 
 function SWEP:BackBlast(shootPos, aim)

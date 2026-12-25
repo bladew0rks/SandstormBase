@@ -326,6 +326,18 @@ function SWEP:SetBarrelData(pos, dir, tilt)
     barrel.tilt = math.Clamp(tilt or 0, 0, 90)
 end
 
+function SWEP:GetBarrelDirection()
+    local owner = self:GetOwner()
+    local barrel = self._barrel
+    if not barrel or CurTime() - barrel.time > BARREL_STALE then return end
+    if not IsValid(owner) or not owner:IsPlayer() then return end
+
+    local dir = LocalToWorld(barrel.dir, angle_zero, vector_origin, owner:EyeAngles() + owner:GetViewPunchAngles())
+    dir:Normalize()
+
+    return dir
+end
+
 local barrelTrace = {}
 local barrelPosScratch = Vector()
 

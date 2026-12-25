@@ -116,7 +116,7 @@ function SWEP:FireGL()
 
     if not SERVER then return end
 
-    self:LaunchGrenade(owner, cfg, self:GetAimDirection())
+    self:LaunchGrenade(owner, cfg, self:GetGrenadeShot(owner, cfg))
 end
 
 function SWEP:StartGLReload()

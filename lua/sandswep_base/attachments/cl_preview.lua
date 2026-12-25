@@ -13,15 +13,28 @@ end
 
 local HIDDEN = Vector(0, 0, 0)
 
+local function MatchesAny(name, patterns)
+    for _, pattern in ipairs(patterns or {}) do
+        if string.find(name, pattern) then return true end
+    end
+    return false
+end
+
 local function FindHiddenBones(wep, gun)
     local hidden = {}
+    local pose = gun:GetSequenceName(gun:GetSequence()) or ""
+    for _, part in ipairs(wep.ParkedBones or {}) do
+        local bone = gun:LookupBone(part.Bone)
+        local wrongPose = (part.Show and not MatchesAny(pose, part.Show)) or MatchesAny(pose, part.Hide)
+        local wrongCount = part.Rounds and part.Rounds ~= wep:Clip1()
+        if bone and (wrongPose or wrongCount) then hidden[bone] = true end
+    end
+
     local roundLoaded = wep.GetGLConfig and wep:GetGLConfig() and wep:GetGLLoaded()
     for bone = 0, gun:GetBoneCount() - 1 do
         local name = gun:GetBoneName(bone) or ""
         if name == "b_wpn_gl_round" and not roundLoaded then hidden[bone] = true end
-        for _, pattern in ipairs(wep.PreviewHideBones or {}) do
-            if string.find(name, pattern) then hidden[bone] = true end
-        end
+        if MatchesAny(name, wep.PreviewHideBones) then hidden[bone] = true end
     end
     return hidden
 end

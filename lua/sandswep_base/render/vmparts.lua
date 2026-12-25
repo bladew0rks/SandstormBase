@@ -260,7 +260,7 @@ function SWEP:ApplyParkedBones(vm)
         end
     end
 
-    local cycle = vm:GetCycle()
+    local cycle, clip = vm:GetCycle(), self:Clip1()
     local ids, seqHide, windows = cur.ids, cur.seqHide, cur.windows
     for i = 1, #cfg do
         local id = ids[i]
@@ -268,6 +268,7 @@ function SWEP:ApplyParkedBones(vm)
             local hide = seqHide[i]
             local window = windows[i]
             if window and (cycle < window[1] or cycle > window[2]) then hide = true end
+            if cfg[i].Rounds and cfg[i].Rounds ~= clip then hide = true end
             ScaleBone(vm, cur, id, hide)
         end
     end

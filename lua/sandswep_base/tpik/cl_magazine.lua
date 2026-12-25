@@ -3,6 +3,7 @@ SANDTPIK = SANDTPIK or {}
 SANDTPIK.MagSeated = 1.5
 SANDTPIK.MagLoose = 3
 SANDTPIK.MagReach = 7
+SANDTPIK.MagRegain = 5.5
 SANDTPIK.MagSwapBefore = 0.25
 SANDTPIK.MagSwapAfter = 0.05
 SANDTPIK.HandJump = 250
@@ -47,29 +48,29 @@ local function collectMags(tpik, bones)
     return mags
 end
 
-local function localPos(tpik, mag)
-    if mag.parent < 0 or not copyBone(tpik, mag.parent, parentMat) or not copyBone(tpik, mag.index, magMat) then return end
+local function localPos(tpik, mag, parent)
+    if parent < 0 or not copyBone(tpik, parent, parentMat) or not copyBone(tpik, mag.index, magMat) then return end
 
     parentMat:InvertTR()
     return parentMat * magMat:GetTranslation()
 end
 
-local function captureSeats(tpik, track)
+local function captureSeat(tpik, track)
     local right = SANDTPIK.GetBone(tpik, SANDTPIK.RightHandBones[1])
     if not right or not copyBone(tpik, right, handMat) then return end
 
     local grip = handMat:GetTranslation()
-    local nearest = {}
+    local nearest = mathHuge
     for _, mag in ipairs(track.mags) do
-        local pos = localPos(tpik, mag)
-        local dist = pos and magMat:GetTranslation():Distance(grip)
-        if pos and (not nearest[mag.parent] or dist < nearest[mag.parent]) then
-            nearest[mag.parent] = dist
-            track.seats[mag.parent] = pos
+        local pos = localPos(tpik, mag, mag.parent)
+        local dist = pos and magMat:GetTranslation():Distance(grip) or mathHuge
+        if dist < nearest then
+            nearest = dist
+            track.seat, track.seatParent = pos, mag.parent
         end
     end
 
-    track.rested = true
+    track.rested = track.seat ~= nil
 end
 
 local function handDistance(tpik, pos)
@@ -129,9 +130,9 @@ end
 local function readMags(tpik, track)
     local seated, out = false, false
     for _, mag in ipairs(track.mags) do
-        local pos, seat = localPos(tpik, mag), track.seats[mag.parent]
-        mag.off = pos and seat and pos:Distance(seat) or 0
-        mag.held = mag.off >= SANDTPIK.MagSeated and handDistance(tpik, magMat:GetTranslation()) < SANDTPIK.MagReach
+        local pos = localPos(tpik, mag, track.seatParent)
+        mag.off = pos and pos:Distance(track.seat) or 0
+        mag.held = mag.off >= SANDTPIK.MagSeated and handDistance(tpik, magMat:GetTranslation()) < (mag.hidden and SANDTPIK.MagRegain or SANDTPIK.MagReach)
 
         if mag.off < SANDTPIK.MagSeated then
             mag.used = true
@@ -140,8 +141,6 @@ local function readMags(tpik, track)
             out = true
         end
     end
-
-    track.seated = seated
 
     return out and not seated
 end
@@ -179,7 +178,7 @@ local function updateMag(track, mag, fetching)
     elseif fetching then
         mag.hidden = mag.hidden or track.weight > SANDTPIK.PouchHide
     elseif mag.held then
-        mag.hidden = mag.hidden and track.seated
+        mag.hidden = false
     elseif mag.off > SANDTPIK.MagLoose then
         mag.hidden = true
     end
@@ -207,7 +206,7 @@ end
 function SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
     local track = state.magTrack
     if not track or track.bones ~= bones then
-        track = { bones = bones, mags = collectMags(tpik, bones), seats = {}, seqs = {}, weight = 0 }
+        track = { bones = bones, mags = collectMags(tpik, bones), seqs = {}, weight = 0 }
         state.magTrack = track
     end
 
@@ -218,7 +217,7 @@ function SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
 
     if not info.reload then
         if track.time then resetTrack(track) end
-        if info.idle and not track.rested and not state.blend then captureSeats(tpik, track) end
+        if info.idle and not track.rested and not state.blend then captureSeat(tpik, track) end
         return
     end
 

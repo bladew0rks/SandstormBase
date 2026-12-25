@@ -2,6 +2,8 @@ local Shared = SandSwep.BaseShared
 local RELOAD_NONE, RELOAD_INSERT = Shared.RELOAD_NONE, Shared.RELOAD_INSERT
 local INSERT_START, INSERT_LOOP, INSERT_END, INSERT_CLIP, INSERT_SWAP = 1, 2, 3, 4, 5
 
+local cvManualCycle = GetConVar("sv_sandswep_manual_cycle")
+
 -- Bolt action
 
 function SWEP:GetBoltAnim(base)
@@ -61,7 +63,7 @@ end
 
 function SWEP:UsesManualCycle()
     local owner = self:GetOwner()
-    return IsValid(owner) and owner:IsPlayer() and owner:GetInfoNum("cl_sandswep_manual_cycle", 0) > 0
+    return IsValid(owner) and owner:IsPlayer() and cvManualCycle:GetBool()
 end
 
 function SWEP:MustRechamber()

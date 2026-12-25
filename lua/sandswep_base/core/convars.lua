@@ -9,6 +9,7 @@ CreateConVar("sv_sandswep_barrelbullets", "1", FLAGS, "Bullets from the barrel",
 CreateConVar("sv_sandswep_reload_speed", "1", FLAGS, "Reload speed multiplier for all weapons", 0.1, 5)
 CreateConVar("sv_sandswep_sprint_reload", "0", FLAGS, "Keep reloading when a sprint starts (0 = sprinting cancels the reload)", 0, 1)
 CreateConVar("sv_sandswep_block_flashlight", "0", FLAGS, "Block the suit flashlight when the weapon has no laser or light attached", 0, 1)
+CreateConVar("sv_sandswep_manual_cycle", "0", FLAGS, "Bolt and pump guns wait for a key press before they chamber the next round", 0, 1)
 CreateConVar("sv_sandswep_first_draw", "1", FLAGS, "Play the first draw animation the first time a weapon is equipped (0 = always the normal draw)", 0, 1)
 CreateConVar("sv_sandswep_magazines", "1", FLAGS, "Track individual magazines (0 = spare rounds pool into full mags; quick reloads still drop the old mag)", 0, 1)
 
@@ -51,7 +52,6 @@ CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachm
 CreateClientConVar("cl_sandswep_ads_toggle", "0", true, true, "Toggle aim")
 CreateClientConVar("cl_sandswep_doubletap_delay", "0.3", true, true, "Double tap window for binds with the same key in both slots", 0.05, 1)
 CreateClientConVar("cl_sandswep_fast_reload", "0", true, true, "Quick reload: 0 = double-tap reload, 1 = always, 2 = when empty", 0, 2)
-CreateClientConVar("cl_sandswep_manual_cycle", "0", true, true, "Bolt and pump guns wait for a key press before they chamber the next round", 0, 1)
 CreateClientConVar("cl_sandswep_bipod_centered", "0", true, true, "Centred bipod hold")
 
 CreateClientConVar("cl_sandswep_key_tactical", "", true, false, "Laser / light key (empty = flashlight bind)")

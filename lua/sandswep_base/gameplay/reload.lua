@@ -23,6 +23,7 @@ function SWEP:CanStartReload()
     if IsValid(owner) and owner.SandSwepMenuOpen then return false end
 
     if self:GetReloadStage() == STAGE_BOLT then return true end
+    if self:MustRechamber() then return false end
 
     if #self:GetMags() == 0 then return false end
     if not self:PoolsAmmo() and not self.Rocket then return true end

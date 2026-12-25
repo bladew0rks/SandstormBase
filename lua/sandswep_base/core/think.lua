@@ -173,6 +173,7 @@ function SWEP:Deploy()
 
     self:SetReloadKeyHeld(IsValid(owner) and owner:IsPlayer() and owner:KeyDown(IN_RELOAD) or false)
     self:SetReloadPressTime(0)
+    self:SetRechamberQueued(false)
     self:SetReloadState(RELOAD_NONE)
     self:SetHolsterAt(0)
     self:SetHolsterTo(NULL)

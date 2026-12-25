@@ -47,6 +47,7 @@ CreateClientConVar("cl_sandswep_menu_iconcache", "1", true, false, "Draw attachm
 CreateClientConVar("cl_sandswep_ads_toggle", "0", true, true, "Toggle aim")
 CreateClientConVar("cl_sandswep_doubletap_delay", "0.3", true, true, "Double tap window for binds with the same key in both slots", 0.05, 1)
 CreateClientConVar("cl_sandswep_fast_reload", "0", true, true, "Quick reload: 0 = double-tap reload, 1 = always, 2 = when empty", 0, 2)
+CreateClientConVar("cl_sandswep_manual_cycle", "0", true, true, "Bolt and pump guns wait for a key press before they chamber the next round", 0, 1)
 CreateClientConVar("cl_sandswep_bipod_centered", "0", true, true, "Centred bipod hold")
 
 CreateClientConVar("cl_sandswep_key_tactical", "", true, false, "Laser / light key (empty = flashlight bind)")
@@ -114,6 +115,7 @@ for _, entry in ipairs({
     { "inspect", "l", "Inspect key (checks and clears a malfunction when jammed)" },
     { "chambercheck", "k", "Chamber check key" },
     { "firemodecheck", "j", "Fire mode check key" },
+    { "rechamber", "", "Rechamber key for manual rechambering (empty = reload key)" },
 }) do
     KeyConVar(entry[1], entry[2], entry[3])
     KeyConVar(entry[1] .. "2", "", entry[3] .. ", second slot (same key = double tap, other key = combo)")

@@ -450,6 +450,8 @@ function SWEP:HandleReloadKey(mv)
             self:UpgradeToQuickReload()
         elseif self:GetReloadState() == RELOAD_INSERT then
             self:UpgradeInsertToClip()
+        elseif self:MustRechamber() and not self:IsMalfunctioning() then
+            if self:ReloadKeyRechambers() then self:QueueRechamber() end
         elseif not self:IsReloading() and not self:IsMagChecking() then
             self:SetReloadPressTime(ct)
         end

@@ -191,6 +191,7 @@ function SWEP:SetupDataTables()
     self:NetworkVar("Int",   19, "HeatMilli")
     self:NetworkVar("Int",   20, "HeatTick")
     self:NetworkVar("Bool",  29, "MalfKnown")
+    self:NetworkVar("Bool",   4, "RechamberQueued")
 
     self:NetworkVarNotify("FireModeIndex", function(ent, _, _, new)
         ent:UpdateHoldType(ent:GetFireModes()[new] == "safe")
@@ -394,6 +395,7 @@ function SWEP:IsChambered()
 end
 
 function SWEP:IsBoltLocked()
+    if self:GetCycleAt() <= 0 and self:MustRechamber() then return false end
     if self.Launcher then return self:Clip1() <= 0 end
     return not self:IsChambered()
 end

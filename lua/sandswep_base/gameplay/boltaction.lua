@@ -19,6 +19,7 @@ function SWEP:HoldBoltCycle(name, ct)
     local commit = self:GetAnimCommit(name)
 
     self:SetNeedsCycle(true)
+    self:SetRechamberQueued(false)
     self:SetCycleAt(0)
     self:SetEjectAt(0)
     self:SetNextPrimaryFire(ct + math.min(commit, self.CycleDelay or 0.35))
@@ -30,6 +31,7 @@ function SWEP:ArmBoltCycle(name, ct, speed)
     local commit, len = self:GetAnimCommit(name)
 
     self:SetNeedsCycle(true)
+    self:SetRechamberQueued(false)
     self:SetCycleAt(ct + ((entry and entry.Cycled) or commit) / speed)
     self:SetEjectAt(entry and entry.Eject and ct + entry.Eject / speed or 0)
     self:SetNextPrimaryFire(math.max(self:GetNextPrimaryFire(), ct + commit / speed))
@@ -53,18 +55,42 @@ function SWEP:IsBoltAction()
     return manual[mode] == true
 end
 
+function SWEP:HasRoundToChamber()
+    return self:Clip1() > 0 or (self.Tubes ~= nil and self:GetOtherTube() > 0)
+end
+
+function SWEP:UsesManualCycle()
+    local owner = self:GetOwner()
+    return IsValid(owner) and owner:IsPlayer() and owner:GetInfoNum("cl_sandswep_manual_cycle", 0) > 0
+end
+
+function SWEP:MustRechamber()
+    return self:GetNeedsCycle() and self:IsBoltAction() and self:HasRoundToChamber() and self:UsesManualCycle()
+end
+
+function SWEP:ReloadKeyRechambers()
+    local owner = self:GetOwner()
+    return owner:GetInfoNum("cl_sandswep_keycode_rechamber", 0) <= 0 and owner:GetInfoNum("cl_sandswep_keycode_rechamber2", 0) <= 0
+end
+
+function SWEP:QueueRechamber()
+    if self:GetCycleAt() > 0 or not self:MustRechamber() then return end
+    self:SetRechamberQueued(true)
+end
+
+function SWEP:WantsBoltCycle(owner)
+    if self:UsesManualCycle() then return self:GetRechamberQueued() end
+    return not owner:KeyDown(IN_ATTACK)
+end
+
 function SWEP:CanCycleBolt()
     if not self:IsBoltAction() or not self:GetNeedsCycle() or self:GetCycleAt() > 0 then return false end
-    if self:Clip1() <= 0 and not (self.Tubes and self:GetOtherTube() > 0) then return false end
+    if not self:HasRoundToChamber() then return false end
     if self:IsReloading() or self:GetCurrentAction() or self:IsHolstering() or self:GetGLMode() then return false end
     if self:GetSprinting() or self:GetSprintProgress() > 0 or self:GetBurstLeft() > 0 then return false end
 
-    local owner = self:GetOwner()
-    if IsValid(owner) and owner:IsPlayer() and owner:KeyDown(IN_ATTACK) then return false end
-
     return CurTime() >= self:GetNextPrimaryFire()
 end
-
 
 function SWEP:SwapTubes()
     local active = self:Clip1()
@@ -142,7 +168,7 @@ function SWEP:UpdateBoltCycle(owner, ct)
         self:SetNeedsCycle(false)
     end
 
-    if self:CanCycleBolt() then self:StartBoltCycle() end
+    if self:CanCycleBolt() and self:WantsBoltCycle(owner) then self:StartBoltCycle() end
 end
 
 -- Round-by-round reloads

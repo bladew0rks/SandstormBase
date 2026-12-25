@@ -140,6 +140,7 @@ local KEY_BINDS = {
     { "inspect",  function(wep) wep:StartInspect() end },
     { "chambercheck", function(wep) wep:StartChamberCheck() end },
     { "firemodecheck", function(wep) wep:StartFireModeCheck() end },
+    { "rechamber", function(wep) wep:QueueRechamber() end },
 }
 
 local function BindKeys(ply, name)

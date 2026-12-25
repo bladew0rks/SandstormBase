@@ -282,7 +282,13 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         fast:AddChoice("Always", "1")
         fast:AddChoice("When empty", "2")
 
-        ResetButton(panel, {"cl_sandswep_key_firemode", "cl_sandswep_key_safety", "cl_sandswep_key_melee", "cl_sandswep_key_gl",
+        local rechamber = panel:CheckBox("Manual rechambering", "cl_sandswep_manual_cycle")
+        rechamber:DockMargin(0, 10, 0, 0)
+        KeyRow(panel, "Rechamber", "cl_sandswep_key_rechamber", "", "cl_sandswep_key_rechamber2")
+        panel:ControlHelp("Uses the reload key when no key is set.")
+
+        ResetButton(panel, {"cl_sandswep_manual_cycle", "cl_sandswep_key_rechamber", "cl_sandswep_key_rechamber2",
+            "cl_sandswep_key_firemode", "cl_sandswep_key_safety", "cl_sandswep_key_melee", "cl_sandswep_key_gl",
             "cl_sandswep_key_bipod", "cl_sandswep_key_pointaim", "cl_sandswep_key_tactical", "cl_sandswep_key_nvg",
             "cl_sandswep_key_firemode2", "cl_sandswep_key_safety2", "cl_sandswep_key_melee2", "cl_sandswep_key_gl2",
             "cl_sandswep_key_bipod2", "cl_sandswep_key_pointaim2",

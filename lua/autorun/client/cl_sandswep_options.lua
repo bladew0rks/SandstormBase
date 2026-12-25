@@ -1,4 +1,6 @@
 local CATEGORY = "SandSwep"
+local PACK_SAMPLES = 8
+local COL_WARNING = Color(200, 45, 35)
 
 hook.Add("AddToolMenuCategories", "SandSwep_OptionsCategory", function()
     spawnmenu.AddToolCategory("Options", CATEGORY, "Sandstorm Base")
@@ -12,6 +14,10 @@ local function ResetButton(panel, convars)
             if cv then RunConsoleCommand(name, cv:GetDefault()) end
         end
     end
+end
+
+local function Warning(panel, text)
+    panel:Help(text):SetTextColor(COL_WARNING)
 end
 
 local function Binder(row, convar, emptyValue)
@@ -118,6 +124,61 @@ local function SequenceStepper(panel)
     panel:Button("Previous frame", "sandswep_seqstep", "-1")
     panel:Button("Next frame", "sandswep_seqstep", "1")
     Fill()
+end
+
+local function CanJam(swep)
+    return istable(swep.Malfunctions) and (swep.Malfunctions.Chance or 1) > 0
+end
+
+local function HasSequence(swep, name)
+    if swep.Anims and swep.Anims[name] then return true end
+    return SandSwep.GetModelSequences(swep.ViewModel)["base_" .. name] ~= nil
+end
+
+local MECHANICS = {
+    malfunctions = CanJam,
+    chambercheck = function(swep) return HasSequence(swep, "checkchamber") end,
+    firemodecheck = function(swep) return HasSequence(swep, "checkfiremode") end,
+}
+
+local function MechanicPacks()
+    local found = {}
+    for id in pairs(MECHANICS) do found[id] = {} end
+    local checked = {}
+
+    for _, stored in ipairs(weapons.GetList()) do
+        local class = stored.ClassName
+        if not class or not weapons.IsBasedOn(class, "weapon_sand_base") then continue end
+
+        local swep = weapons.Get(class)
+        if not swep.Spawnable then continue end
+
+        local pack = swep.Category or "Other"
+        checked[pack] = (checked[pack] or 0) + 1
+        if checked[pack] > PACK_SAMPLES then continue end
+
+        for id, supports in pairs(MECHANICS) do
+            if not found[id][pack] and supports(swep) then found[id][pack] = true end
+        end
+    end
+
+    return found
+end
+
+local function MechanicSection(panel, title, packs)
+    local section = vgui.Create("DForm", panel)
+    section:SetName(title)
+    panel:AddItem(section)
+
+    local names = table.GetKeys(packs)
+    table.sort(names)
+    if #names > 0 then
+        section:Help("Packs with this: " .. table.concat(names, ", "))
+    else
+        Warning(section, "No installed pack supports this.")
+    end
+
+    return section
 end
 
 hook.Add("PopulateToolMenu", "SandSwep_Options", function()
@@ -229,28 +290,32 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
             "cl_sandswep_fast_reload"})
     end)
 
-    local hasEFT = false
-    for _, swep in ipairs(weapons.GetList()) do
-        if swep.ClassName and string.StartWith(swep.ClassName, "weapon_eft_") and weapons.IsBasedOn(swep.ClassName, "weapon_sand_base") then
-            hasEFT = true
-            break
-        end
-    end
+    spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_mechanics", "Weapon Mechanics", "", "", function(panel)
+        panel:ClearControls()
+        panel:Help("Not every weapon pack supports these. Each section lists the installed packs it works with.")
 
-    if hasEFT then spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_eft", "EFT", "", "", function(panel)
-        KeyRow(panel, "Inspect / fix malfunction", "cl_sandswep_key_inspect", "none", "cl_sandswep_key_inspect2")
-        KeyRow(panel, "Chamber check", "cl_sandswep_key_chambercheck", "none", "cl_sandswep_key_chambercheck2")
-        KeyRow(panel, "Fire mode check", "cl_sandswep_key_firemodecheck", "none", "cl_sandswep_key_firemodecheck2")
-        ResetButton(panel, {"cl_sandswep_key_inspect", "cl_sandswep_key_chambercheck", "cl_sandswep_key_firemodecheck",
-            "cl_sandswep_key_inspect2", "cl_sandswep_key_chambercheck2", "cl_sandswep_key_firemodecheck2"})
+        local packs = MechanicPacks()
 
-        panel:NumSlider("Malfunction chance multiplier", "sv_sandswep_malfunctions", 0, 10, 2)
-        panel:NumSlider("Durability wear multiplier", "sv_sandswep_durability_wear", 0, 10, 2)
-        panel:NumSlider("Starting durability (%)", "sv_sandswep_durability_start", 1, 100, 0)
-        panel:Button("Repair held weapon", "sandswep_repair")
-        panel:Button("Jam held weapon (random)", "sandswep_malfunction")
-        ResetButton(panel, {"sv_sandswep_malfunctions", "sv_sandswep_durability_wear", "sv_sandswep_durability_start"})
-    end) end
+        local malfunctions = MechanicSection(panel, "Malfunctions & durability", packs.malfunctions)
+        KeyRow(malfunctions, "Inspect / fix malfunction", "cl_sandswep_key_inspect", "none", "cl_sandswep_key_inspect2")
+        malfunctions:NumSlider("Malfunction chance multiplier", "sv_sandswep_malfunctions", 0, 10, 2)
+        malfunctions:ControlHelp("0: weapons never jam")
+        malfunctions:NumSlider("Durability wear multiplier", "sv_sandswep_durability_wear", 0, 10, 2)
+        malfunctions:ControlHelp("0: weapons never wear out")
+        malfunctions:NumSlider("Starting durability (%)", "sv_sandswep_durability_start", 1, 100, 0)
+        malfunctions:Button("Repair held weapon", "sandswep_repair")
+        malfunctions:Button("Jam held weapon (random)", "sandswep_malfunction")
+        ResetButton(malfunctions, {"cl_sandswep_key_inspect", "cl_sandswep_key_inspect2",
+            "sv_sandswep_malfunctions", "sv_sandswep_durability_wear", "sv_sandswep_durability_start"})
+
+        local chamber = MechanicSection(panel, "Chamber check", packs.chambercheck)
+        KeyRow(chamber, "Chamber check", "cl_sandswep_key_chambercheck", "none", "cl_sandswep_key_chambercheck2")
+        ResetButton(chamber, {"cl_sandswep_key_chambercheck", "cl_sandswep_key_chambercheck2"})
+
+        local firemode = MechanicSection(panel, "Fire mode check", packs.firemodecheck)
+        KeyRow(firemode, "Fire mode check", "cl_sandswep_key_firemodecheck", "none", "cl_sandswep_key_firemodecheck2")
+        ResetButton(firemode, {"cl_sandswep_key_firemodecheck", "cl_sandswep_key_firemodecheck2"})
+    end)
 
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_server", "Server", "", "", function(panel)
         panel:ClearControls()

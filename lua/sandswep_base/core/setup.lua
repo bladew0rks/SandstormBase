@@ -311,22 +311,13 @@ end
 
 -- Magazine helpers
 
-local MAX_ROUNDS = 9999
-local MAX_SPARE_MAGS = 2000
-local MAG_DATA_LIMIT = 500
-
 local function EncodeMags(list)
-    local parts, length = {}, 0
-    local i = 1
+    local parts, i = {}, 1
     while i <= #list do
         local rounds, count = list[i], 1
         while list[i + count] == rounds do count = count + 1 end
 
-        local part = count > 1 and rounds .. "x" .. count or tostring(rounds)
-        length = length + #part + 1
-        if length > MAG_DATA_LIMIT then break end
-
-        parts[#parts + 1] = part
+        parts[#parts + 1] = count > 1 and rounds .. "x" .. count or rounds
         i = i + count
     end
 
@@ -364,7 +355,7 @@ function SWEP:PoolsAmmo()
 end
 
 function SWEP:PoolCap()
-    return self.MaxMags > 0 and self.MaxMags * math.max(self:GetMagSize(), 1) or MAX_ROUNDS
+    return self.MaxMags > 0 and self.MaxMags * math.max(self:GetMagSize(), 1) or 9999
 end
 
 function SWEP:SetMags(mags)
@@ -432,8 +423,7 @@ function SWEP:HasMagInserted()
 end
 
 function SWEP:HasMagRoom(count)
-    local limit = math.min(math.ceil(MAX_ROUNDS / math.max(self:GetMagSize(), 1)), MAX_SPARE_MAGS)
-    if count >= limit then return false end
+    if count >= math.min(math.ceil(9999 / math.max(self:GetMagSize(), 1)), 2000) then return false end
 
     return self.MaxMags <= 0 or count < self.MaxMags
 end

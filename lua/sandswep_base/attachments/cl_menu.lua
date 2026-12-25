@@ -261,12 +261,13 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
 
     local camFwd = fwd:Cross(up)
     local aspectMul = (w / h) / (4 / 3)
-    local halfTan = math.tan(math.rad(fov * 0.5)) * aspectMul
+    local halfTan = math.tan(math.rad(fov * 0.5))
+    local lengthTan = halfTan * aspectMul
     local dist
     if framing.halfWidth and not cfg.Length then
         local distForWidth = framing.halfWidth * 2 / (2 * halfTan * FRAME_FILL * rect.w / w)
         local distForHeight = framing.halfHeight * 2 / (2 * halfTan * FRAME_FILL * rect.h / w)
-        local minDist = MENU_GUN_LENGTH / (2 * halfTan * rect.w / w)
+        local minDist = MENU_GUN_LENGTH / (2 * lengthTan * rect.w / w)
         dist = math.max(distForWidth, distForHeight, minDist) * (cfg.Dist or 1)
         if framing.anchored and framing.dist and framing.rectW == rect.w and framing.rectH == rect.h then
             dist = framing.dist + (dist - framing.dist) * (1 - math.exp(-FRAME_EASE * RealFrameTime()))
@@ -274,7 +275,7 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
         framing.dist, framing.rectW, framing.rectH = dist, rect.w, rect.h
     else
         local gunLen = cfg.Length or math.max(MENU_GUN_LENGTH, (preview.length or MENU_GUN_LENGTH) * 0.8)
-        dist = gunLen / (2 * halfTan * GUN_SPAN * rect.w / w) * (cfg.Dist or 1)
+        dist = gunLen / (2 * lengthTan * GUN_SPAN * rect.w / w) * (cfg.Dist or 1)
     end
     local visW = 2 * dist * halfTan
     local camRight = camFwd:Cross(up)

@@ -470,6 +470,7 @@ function SWEP:AbsorbReserveAmmo()
     if reserve <= 0 then return end
 
     local used = self:AddSpareRounds(reserve)
+    if self.MaxMags <= 0 then used = reserve end
     if used > 0 then owner:RemoveAmmo(used, ammoType) end
 end
 

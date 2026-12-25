@@ -136,6 +136,7 @@ SANDTPIK.CVars = {
     Others         = TPIKConVar("sandswep_tpik_others", "1", "Apply to other players", 0, 1),
     DistanceOthers = TPIKConVar("sandswep_tpik_distance", "2048", "Other players past this distance use the plain world model, 0 = no limit", 0, 16384),
     Effects        = TPIKConVar("sandswep_tpik_effects", "1", "Third person muzzle flashes come off the animated gun", 0, 1),
+    Shells         = TPIKConVar("sandswep_tpik_shells", "0", "Shell casings fly out of your gun in third person", 0, 1),
     LodDistance    = TPIKConVar("sandswep_tpik_lod_distance", "768", "Other players past this distance solve their arms less often, 0 = off", 0, 16384),
     MeshLod1       = TPIKConVar("sandswep_tpik_mesh_lod1", "512", "Gun models switch to the half detail mesh past this distance, 0 = off", 0, 16384),
     MeshLod2       = TPIKConVar("sandswep_tpik_mesh_lod2", "1024", "Gun models switch to the low detail mesh past this distance, 0 = off", 0, 16384),

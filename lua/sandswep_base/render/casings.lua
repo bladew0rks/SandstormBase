@@ -4,6 +4,7 @@ if not CLIENT then return end
 
 local cvShells = GetConVar("cl_sandswep_shells")
 local cvShellLife = GetConVar("cl_sandswep_shell_life")
+local cvWorldShells = GetConVar("sandswep_tpik_shells")
 
 local MAX_SHELLS = 90
 local GRAVITY = 600
@@ -140,6 +141,17 @@ local function SpawnAll(wep, vm, info, worldOnly, ejects)
     for _, spec in ipairs(ejects) do SpawnEject(owner, vm, spec, info, frame, worldOnly) end
 end
 
+local worldView = { k = 1 }
+
+local function SpawnWorld(wep, ejects)
+    local tpik = wep.SandTPIK_Model
+    if not IsValid(tpik) then return ShellDebug("no third person gun") end
+
+    worldView.origin, worldView.ang = tpik:GetPos(), tpik:GetAngles()
+    worldView.fwd = worldView.ang:Forward()
+    SpawnAll(wep, tpik, worldView, true, ejects)
+end
+
 local function LeaveViewmodel(shell)
     shell.vmStage = false
     shell.ent:DisableMatrix("RenderMultiply")
@@ -161,12 +173,14 @@ function SWEP:EjectCasingClient()
 
     local owner = self:GetOwner()
     if not IsValid(owner) or owner ~= LocalPlayer() then return ShellDebug("not the local player's gun") end
-    if owner:ShouldDrawLocalPlayer() then return ShellDebug("third person") end
 
-    if self.HangingBelt then self._beltFeeds = math.min((self._beltFeeds or 0) + 1, 32) end
+    local world = owner:ShouldDrawLocalPlayer()
+    if world and not cvWorldShells:GetBool() then return ShellDebug("off in third person (sandswep_tpik_shells 0)") end
+
+    if self.HangingBelt and not world then self._beltFeeds = math.min((self._beltFeeds or 0) + 1, 32) end
     if not GetEjects(self) then return ShellDebug("nothing to eject (no Ejects / ShellModel)") end
 
-    pending[#pending + 1] = { wep = self, t = CurTime() }
+    pending[#pending + 1] = { wep = self, t = CurTime(), world = world }
 end
 
 function SWEP:EjectLiveRoundClient(field)
@@ -174,9 +188,12 @@ function SWEP:EjectLiveRoundClient(field)
     if not cvShells:GetBool() or not istable(ejects) then return end
 
     local owner = self:GetOwner()
-    if not IsValid(owner) or owner ~= LocalPlayer() or owner:ShouldDrawLocalPlayer() then return end
+    if not IsValid(owner) or owner ~= LocalPlayer() then return end
 
-    pending[#pending + 1] = { wep = self, t = CurTime(), ejects = ejects }
+    local world = owner:ShouldDrawLocalPlayer()
+    if world and not cvWorldShells:GetBool() then return end
+
+    pending[#pending + 1] = { wep = self, t = CurTime(), ejects = ejects, world = world }
 end
 
 local lastFrame
@@ -193,6 +210,7 @@ hook.Add("PostDrawViewModel", "SandSwep_Shells", function(vm, ply, wep)
         info = view.ViewInfo(wep, true)
         for i = #pending, 1, -1 do
             local queued = pending[i]
+            if queued.world then continue end
             if queued.wep == wep and IsValid(wep) then SpawnAll(wep, vm, info, false, queued.ejects) end
             table.remove(pending, i)
         end
@@ -235,6 +253,9 @@ local function FlushPending(ct)
         local queued = pending[i]
 
         if not IsValid(queued.wep) then
+            table.remove(pending, i)
+        elseif queued.world then
+            SpawnWorld(queued.wep, queued.ejects)
             table.remove(pending, i)
         elseif ct - queued.t > PENDING_TIMEOUT then
             local owner = queued.wep:GetOwner()

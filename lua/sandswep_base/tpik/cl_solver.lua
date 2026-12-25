@@ -417,6 +417,8 @@ local function hideParkedProps(wep, tpik, state)
     local count = #bones
     if count == 0 then return end
 
+    SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
+
     local origin = tpik:GetPos()
     local fwd = tpik:GetAngles():Forward()
     local originX, originY, originZ = origin.x, origin.y, origin.z
@@ -425,7 +427,7 @@ local function hideParkedProps(wep, tpik, state)
 
     for i = 1, count do
         local bone = bones[i]
-        local hide = bone.always
+        local hide = bone.always or (bone.mag ~= nil and bone.mag.hidden)
 
         if not hide then
             local mat = copyBone(tpik, bone.index, propMat)
@@ -1058,6 +1060,7 @@ local function applyToPlayer(ply, numBones)
     local spineX, spineY, spineZ = spinePos.x, spinePos.y, spinePos.z
     local clamp = SANDTPIK.BoneClamp
     local dropLeft = data.dropLeft
+    local shift = not dropLeft and SANDTPIK.GetHandShift(tpik, state)
     local src, dst, left = map.src, map.dst, map.left
 
     local modelScale = ply:GetModelScale()
@@ -1072,6 +1075,7 @@ local function applyToPlayer(ply, numBones)
         if not mat or not copyBone(ply, dst[k], localMat) then continue end
 
         local bonePos = mat:GetTranslation()
+        if shift and left[k] then bonePos:Add(shift) end
         bonePos.x = mathClamp(bonePos.x, spineX - clamp, spineX + clamp)
         bonePos.y = mathClamp(bonePos.y, spineY - clamp, spineY + clamp)
         bonePos.z = mathClamp(bonePos.z, spineZ - clamp, spineZ + clamp)

@@ -5,6 +5,7 @@ local SHARED = {
 
 local CLIENTSIDE = {
     "sandswep_base/tpik/cl_attachments.lua",
+    "sandswep_base/tpik/cl_magazine.lua",
     "sandswep_base/tpik/cl_solver.lua",
     "sandswep_base/tpik/cl_menu.lua",
 }

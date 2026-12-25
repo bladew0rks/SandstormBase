@@ -125,21 +125,12 @@ for _, entry in ipairs({
     KeyConVar(entry[1] .. "2", "", entry[3] .. ", second slot (same key = double tap, other key = combo)")
 end
 
-SANDTPIK = SANDTPIK or {}
-
-local function TPIKConVar(name, default, help, min, max)
-    return CreateClientConVar(name, default, true, false, help, min, max)
-end
-
-SANDTPIK.CVars = {
-    Enabled        = TPIKConVar("sandswep_tpik", "1", "Show the real viewmodel animations on player models in third person", 0, 1),
-    Others         = TPIKConVar("sandswep_tpik_others", "1", "Apply to other players", 0, 1),
-    DistanceOthers = TPIKConVar("sandswep_tpik_distance", "2048", "Other players past this distance use the plain world model, 0 = no limit", 0, 16384),
-    Effects        = TPIKConVar("sandswep_tpik_effects", "1", "Third person muzzle flashes come off the animated gun", 0, 1),
-    Shells         = TPIKConVar("sandswep_tpik_shells", "0", "Shell casings fly out of your gun in third person", 0, 1),
-    LodDistance    = TPIKConVar("sandswep_tpik_lod_distance", "768", "Other players past this distance solve their arms less often, 0 = off", 0, 16384),
-    MeshLod1       = TPIKConVar("sandswep_tpik_mesh_lod1", "512", "Gun models switch to the half detail mesh past this distance, 0 = off", 0, 16384),
-    MeshLod2       = TPIKConVar("sandswep_tpik_mesh_lod2", "1024", "Gun models switch to the low detail mesh past this distance, 0 = off", 0, 16384),
-}
-
+CreateClientConVar("sandswep_tpik", "1", true, false, "Show the real viewmodel animations on player models in third person", 0, 1)
+CreateClientConVar("sandswep_tpik_others", "1", true, false, "Apply to other players", 0, 1)
+CreateClientConVar("sandswep_tpik_distance", "2048", true, false, "Other players past this distance use the plain world model, 0 = no limit", 0, 16384)
+CreateClientConVar("sandswep_tpik_effects", "1", true, false, "Third person muzzle flashes come off the animated gun", 0, 1)
+CreateClientConVar("sandswep_tpik_shells", "0", true, false, "Shell casings fly out of your gun in third person", 0, 1)
+CreateClientConVar("sandswep_tpik_lod_distance", "768", true, false, "Other players past this distance solve their arms less often, 0 = off", 0, 16384)
+CreateClientConVar("sandswep_tpik_mesh_lod1", "512", true, false, "Gun models switch to the half detail mesh past this distance, 0 = off", 0, 16384)
+CreateClientConVar("sandswep_tpik_mesh_lod2", "1024", true, false, "Gun models switch to the low detail mesh past this distance, 0 = off", 0, 16384)
 CreateClientConVar("cl_sandswep_tpik_ulna_twist", "0.5", true, false, "Share of the hand roll carried by the forearm twist bone", 0, 1)

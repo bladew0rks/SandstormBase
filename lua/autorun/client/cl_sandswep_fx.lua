@@ -2,6 +2,7 @@ SandSwepFX = SandSwepFX or {}
 local FX = SandSwepFX
 
 local cvLight = GetConVar("cl_sandswep_muzzlefx_light")
+local cvWorldEffects = GetConVar("sandswep_tpik_effects")
 
 local RIFLE_TP = { "ps_muzzleflash_rifle_tp_01", "ps_muzzleflash_rifle_xshape_tp_01", "ps_muzzleflash_rifle_smoke_tp_01" }
 local SIDEARM_TP = { "ps_muzzleflash_sidearm_tp_01", "ps_muzzleflash_sidearm_tp_02", "ps_muzzleflash_m9_03" }
@@ -177,8 +178,7 @@ local function GunModel(wep, fp)
     if fp then return IsValid(owner) and owner:GetViewModel() or nil end
 
     local tpik = wep.SandTPIK_Model
-    local effects = SANDTPIK and SANDTPIK.CVars and SANDTPIK.CVars.Effects
-    if IsValid(tpik) and (not effects or effects:GetBool()) then return tpik end
+    if IsValid(tpik) and cvWorldEffects:GetBool() then return tpik end
 
     return wep
 end

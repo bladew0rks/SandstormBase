@@ -2,7 +2,12 @@ local VisualFrameTime = SandSwep.VisualFrameTime
 
 SANDTPIK = SANDTPIK or {}
 
-local cv = SANDTPIK.CVars
+local cvEnabled = GetConVar("sandswep_tpik")
+local cvOthers = GetConVar("sandswep_tpik_others")
+local cvDistance = GetConVar("sandswep_tpik_distance")
+local cvLod = GetConVar("sandswep_tpik_lod_distance")
+local cvMesh1 = GetConVar("sandswep_tpik_mesh_lod1")
+local cvMesh2 = GetConVar("sandswep_tpik_mesh_lod2")
 
 local ENTITY = FindMetaTable("Entity")
 local entityGetBoneMatrix = ENTITY.GetBoneMatrix
@@ -81,22 +86,6 @@ SANDTPIK.PistolOffset = {
 }
 
 local PISTOL_HOLDTYPES = { pistol = true, revolver = true }
-
-local cfg = {}
-
-local function readConvars()
-    cfg.enabled = cv.Enabled:GetBool()
-    cfg.others = cv.Others:GetBool()
-    cfg.distance = cv.DistanceOthers:GetFloat()
-    cfg.lod = cv.LodDistance:GetFloat()
-    cfg.mesh1 = cv.MeshLod1:GetFloat()
-    cfg.mesh2 = cv.MeshLod2:GetFloat()
-end
-
-readConvars()
-for _, convar in pairs(cv) do
-    cvars.AddChangeCallback(convar:GetName(), readConvars, "SandTPIK.Cache")
-end
 
 local boneIndexCache = setmetatable({}, { __mode = "k" })
 
@@ -798,8 +787,6 @@ local HAND_DROP_END = 6
 local TWIST_LIMIT = 90
 local TWIST_RESET_FRAMES = 5
 local cvUlnaWeight = GetConVar("cl_sandswep_tpik_ulna_twist")
-local ulnaWeight = cvUlnaWeight:GetFloat()
-cvars.AddChangeCallback("cl_sandswep_tpik_ulna_twist", function() ulnaWeight = cvUlnaWeight:GetFloat() end, "SandTPIK.Cache")
 
 local function rotateOnto(x, y, z, w, fx, fy, fz, tx, ty, tz)
     fx, fy, fz = Unit(fx, fy, fz)
@@ -1019,7 +1006,7 @@ local function solveArmPole(ply, side, bones, outward, limbUpper, limbFore, scal
 
         local ulnaMat = ulnaIdx and copyBone(ply, ulnaIdx, armUlna)
         if ulnaMat then
-            setRotation(ulnaMat, applyLocalXTwist(ox, oy, oz, ow, twist * ulnaWeight))
+            setRotation(ulnaMat, applyLocalXTwist(ox, oy, oz, ow, twist * cvUlnaWeight:GetFloat()))
             entitySetBoneMatrix(ply, ulnaIdx, ulnaMat)
         end
 
@@ -1186,7 +1173,7 @@ end
 local function isDetailed(ply, isLocal)
     if isLocal then return true end
 
-    local lod = cfg.lod
+    local lod = cvLod:GetFloat()
     return lod <= 0 or EyePos():DistToSqr(ply:GetPos()) <= lod * lod
 end
 
@@ -1258,16 +1245,16 @@ concommand.Add("sandswep_tpik_debug", function()
 end)
 
 function SANDTPIK.ShouldRun(ply, wep)
-    if not cfg.enabled then return false end
+    if not cvEnabled:GetBool() then return false end
     if not IsValid(ply) or not ply:IsPlayer() then return false end
     if not ply:Alive() or ply:InVehicle() then return false end
     if not SANDTPIK.IsSandWeapon(wep) or wep.NoTPIK then return false end
     if wep:IsDormant() then return false end
 
     if ply ~= LocalPlayer() then
-        if not cfg.others then return false end
+        if not cvOthers:GetBool() then return false end
 
-        local limit = cfg.distance
+        local limit = cvDistance:GetFloat()
         if limit > 0 and EyePos():DistToSqr(ply:GetPos()) > limit * limit then return false end
     end
 
@@ -1361,7 +1348,7 @@ local function viewTangent()
 end
 
 function SANDTPIK.MeshLOD(ent)
-    local mesh1, mesh2 = cfg.mesh1, cfg.mesh2
+    local mesh1, mesh2 = cvMesh1:GetFloat(), cvMesh2:GetFloat()
     if mesh1 <= 0 and mesh2 <= 0 then return 0 end
 
     local dist = EyePos():Distance(ent:GetPos())

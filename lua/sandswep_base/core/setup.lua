@@ -261,6 +261,9 @@ function SWEP:GetMagSize()
     for _, _, def in self:IterAttachments() do
         if def.MagSize then size = def.MagSize break end
     end
+    for _, _, def in self:IterAttachments() do
+        size = size + (def.MagBonus or 0)
+    end
 
     cache.magSize = size
     return size

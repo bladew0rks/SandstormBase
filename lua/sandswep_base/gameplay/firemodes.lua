@@ -28,10 +28,10 @@ function SWEP:GetRPM()
                 if def.RPM then cache.rpm = def.RPM end
             end
         end
-        if cache.rpm then return cache.rpm end
+        if cache.rpm then return cache.rpm * self:GetStatMult("RPM") end
     end
 
-    return self.Primary.RPM
+    return self.Primary.RPM * self:GetStatMult("RPM")
 end
 
 function SWEP:GetFireMode()

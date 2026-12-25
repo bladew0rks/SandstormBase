@@ -25,7 +25,7 @@ local DEFAULTS = {
     CheckSpeed = 1,
 }
 
-local DURABILITY_SCALE = 100
+local DURABILITY_SCALE = 1000
 local HEAT_SCALE = 1000
 
 local function Config(wep, key)
@@ -83,7 +83,7 @@ function SWEP:GetMalfunctionChance()
     local start = Config(self, "HeatStart")
     local heat = math.max(self:GetHeat() - start, 0) / math.max(1 - start, 0.01)
 
-    return Config(self, "Chance") * mult * (0.1 + 3 * wear * wear) * (1 + Config(self, "HeatMult") * heat)
+    return Config(self, "Chance") * self:GetStatMult("MalfunctionChance") * mult * (0.1 + 3 * wear * wear) * (1 + Config(self, "HeatMult") * heat)
 end
 
 function SWEP:CanFixMalfunction(kind)
@@ -126,7 +126,7 @@ end
 function SWEP:ApplyShotWear()
     if not self:UsesMalfunctions() then return end
 
-    local wear = Config(self, "Wear") * cvWear:GetFloat() * DURABILITY_SCALE
+    local wear = Config(self, "Wear") * self:GetStatMult("Wear") * cvWear:GetFloat() * DURABILITY_SCALE
     if wear > 0 then
         self:SetDurability(math.max(self:GetDurability() - math.max(math.Round(wear), 1), 0))
     end

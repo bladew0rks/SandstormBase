@@ -60,6 +60,8 @@ SANDTPIK.BoneClamp = 38
 SANDTPIK.DefaultLimbLength = 12
 SANDTPIK.ArmStretch = 1.35
 SANDTPIK.BlockGrace = 0.12
+SANDTPIK.HeadTilt = Angle(-14, -12, 6)
+SANDTPIK.HeadTiltTime = 0.3
 SANDTPIK.PitchLimit = 55
 SANDTPIK.SafePitchLimit = 1
 SANDTPIK.DefaultOffset = {
@@ -1074,6 +1076,22 @@ local handScale = Vector(1, 1, 1)
 
 local spineScratch, headScratch = Matrix(), Matrix()
 
+local function tiltHead(ply, weight, eyeAng)
+    local headIdx = weight > 0 and getBone(ply, SANDTPIK.HeadBone)
+    local mat = headIdx and copyBone(ply, headIdx, headScratch)
+    if not mat then return end
+
+    local tilt = SANDTPIK.HeadTilt
+    local ang, scale = mat:GetAngles(), mat:GetScale()
+    ang:RotateAroundAxis(eyeAng:Right(), tilt.p * weight)
+    ang:RotateAroundAxis(eyeAng:Up(), tilt.y * weight)
+    ang:RotateAroundAxis(eyeAng:Forward(), tilt.r * weight)
+    mat:SetAngles(ang)
+    mat:SetScale(scale)
+
+    applyBoneMatrix(ply, headIdx, mat)
+end
+
 local function applyToPlayer(ply, numBones)
     local data = ply.SandTPIK_Active
     if not data then return end
@@ -1142,6 +1160,8 @@ local function applyToPlayer(ply, numBones)
         ply.SandTPIK_EyeOffset = WorldToLocal(headMat * eyeLocal, angle_zero, ply:GetPos(), ply:GetRenderAngles())
         ply.SandTPIK_EyeFrame = frame
     end
+
+    tiltHead(ply, smooth(state.headTilt or 0), data.eyeAng)
 end
 
 local function ensurePlayerCallback(ply)
@@ -1182,6 +1202,9 @@ function SANDTPIK.Solve(ply, wep)
 
     local isLocal = ply == LocalPlayer()
     state.detailed = isDetailed(ply, isLocal)
+
+    local tilted = wep.TPIKHeadTilt and wep:IsReloading() and 1 or 0
+    state.headTilt = SandSwep.Math.Lerp(state.headTilt or 0, tilted, SANDTPIK.HeadTiltTime)
 
     syncModel(wep, tpik, state)
 

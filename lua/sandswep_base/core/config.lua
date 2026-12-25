@@ -233,6 +233,8 @@ SWEP.SprintBobScale         = 2.5
 SWEP.SprintHoldType         = "passive" -- third-person hold type while sprinting
 SWEP.SprintCameraScale      = 1.5
 
+SWEP.TPIKHeadTilt           = true
+
 SWEP.CameraAnimBone         = "b_camera"
 SWEP.CameraAnimScale        = 1
 SWEP.CameraAnimAimScale     = 0.5       -- while aimed

@@ -1,16 +1,20 @@
 SANDTPIK = SANDTPIK or {}
 
 SANDTPIK.MagSeated = 1.5
-SANDTPIK.MagLoose = 6
-SANDTPIK.MagReach = 5
-SANDTPIK.MagSlide = 20
-SANDTPIK.MagSettle = 0.08
-SANDTPIK.MagInsertBefore = 0.35
-SANDTPIK.MagInsertAfter = 0.15
+SANDTPIK.MagLoose = 3
+SANDTPIK.MagReach = 7
+SANDTPIK.MagSwapBefore = 0.25
+SANDTPIK.MagSwapAfter = 0.05
 SANDTPIK.HandJump = 250
 SANDTPIK.HandJumpFade = 0.06
+SANDTPIK.PouchOffset = Vector(5, 7, 3)
+SANDTPIK.PouchIn = 0.13
+SANDTPIK.PouchOut = 0.22
+SANDTPIK.PouchHold = 0.18
+SANDTPIK.PouchHide = 0.7
 
 local copyBone = SandSwep.Math.CopyBone
+local smooth = SandSwep.Math.Smoothstep
 local RealTime = RealTime
 local mathExp, mathHuge, mathMax, mathMin = math.exp, math.huge, math.max, math.min
 local stringFind, stringLower = string.find, string.lower
@@ -32,10 +36,11 @@ local function collectMags(tpik, bones)
 
         local mag = byIndex[root]
         if not mag then
-            mag = { index = root, parent = tpik:GetBoneParent(root), hidden = false }
+            mag = { index = root, parent = tpik:GetBoneParent(root), bones = {}, hidden = false }
             byIndex[root] = mag
             mags[#mags + 1] = mag
         end
+        mag.bones[#mag.bones + 1] = bone.index
         bone.mag = mag
     end
 
@@ -49,13 +54,22 @@ local function localPos(tpik, mag)
     return parentMat * magMat:GetTranslation()
 end
 
-local function seatDistance(mags, mag, pos)
-    local best = mathHuge
-    for _, other in ipairs(mags) do
-        if other.rest and other.parent == mag.parent then best = mathMin(best, pos:Distance(other.rest)) end
+local function captureSeats(tpik, track)
+    local right = SANDTPIK.GetBone(tpik, SANDTPIK.RightHandBones[1])
+    if not right or not copyBone(tpik, right, handMat) then return end
+
+    local grip = handMat:GetTranslation()
+    local nearest = {}
+    for _, mag in ipairs(track.mags) do
+        local pos = localPos(tpik, mag)
+        local dist = pos and magMat:GetTranslation():Distance(grip)
+        if pos and (not nearest[mag.parent] or dist < nearest[mag.parent]) then
+            nearest[mag.parent] = dist
+            track.seats[mag.parent] = pos
+        end
     end
 
-    return best
+    track.rested = true
 end
 
 local function handDistance(tpik, pos)
@@ -85,64 +99,115 @@ local function sequenceInfo(wep, tpik, track, seq)
     return info
 end
 
-local function showMags(track)
-    track.time, track.hand = nil, nil
-    for _, mag in ipairs(track.mags) do mag.hidden, mag.settled, mag.grip = false, nil, nil end
+local function resetTrack(track)
+    track.time, track.hand, track.jump, track.fetch, track.shift = nil, nil, nil, nil, nil
+    track.weight = 0
+    for _, mag in ipairs(track.mags) do mag.hidden, mag.used, mag.held = false, false, false end
 end
 
-local function updateHand(tpik, track, dt, rate)
+local function updateJump(tpik, track, dt, rate)
     gunMat:SetTranslation(tpik:GetPos())
     gunMat:SetAngles(tpik:GetAngles())
     gunMat:InvertTR()
 
     local hand = gunMat * handMat:GetTranslation()
-    local shift = track.shift
+    local jump = track.jump
 
-    if shift then
-        shift:Mul(mathExp(-dt / SANDTPIK.HandJumpFade))
-        if shift:LengthSqr() < 0.01 then shift = nil end
+    if jump then
+        jump:Mul(mathExp(-dt / SANDTPIK.HandJumpFade))
+        if jump:LengthSqr() < 0.01 then jump = nil end
     end
 
-    if track.hand and dt > 0 and hand:Distance(track.hand) / dt > SANDTPIK.HandJump * mathMax(rate, 1) then
-        shift = (shift or Vector()) + track.hand - hand
-    end
+    local jumped = track.hand and dt > 0 and hand:Distance(track.hand) / dt > SANDTPIK.HandJump * mathMax(rate, 1)
+    if jumped then jump = (jump or Vector()) + track.hand - hand end
 
-    track.hand, track.shift = hand, shift
+    track.hand, track.jump = hand, jump
+
+    return jumped
 end
 
-local function updateMag(tpik, track, mag, dt, now, swapping)
-    local pos = localPos(tpik, mag)
-    if not pos or not mag.rest then return end
+local function readMags(tpik, track)
+    local seated, out = false, false
+    for _, mag in ipairs(track.mags) do
+        local pos, seat = localPos(tpik, mag), track.seats[mag.parent]
+        mag.off = pos and seat and pos:Distance(seat) or 0
+        mag.held = mag.off >= SANDTPIK.MagSeated and handDistance(tpik, magMat:GetTranslation()) < SANDTPIK.MagReach
 
-    local off = seatDistance(track.mags, mag, pos)
-    local world = magMat:GetTranslation()
-    local grip = handMat * world
-    local slide = mag.grip and dt > 0 and grip:Distance(mag.grip) / dt or 0
-    mag.grip = grip
-
-    if off < SANDTPIK.MagSeated then
-        mag.hidden, mag.settled = false, nil
-        return
-    end
-
-    local held = handDistance(tpik, world) < SANDTPIK.MagReach
-    if mag.hidden then
-        if swapping or not held or slide >= SANDTPIK.MagSlide or (track.shift and track.shift:LengthSqr() > 4) then
-            mag.settled = nil
-            return
+        if mag.off < SANDTPIK.MagSeated then
+            mag.used = true
+            seated = true
+        elseif mag.used and mag.off > SANDTPIK.MagLoose then
+            out = true
         end
-
-        mag.settled = mag.settled or now
-        if now - mag.settled >= SANDTPIK.MagSettle then mag.hidden, mag.settled = false, nil end
-    elseif off > SANDTPIK.MagLoose then
-        mag.hidden = swapping or not held or slide >= SANDTPIK.MagSlide * 2
     end
+
+    track.seated = seated
+
+    return out and not seated
+end
+
+local function otherHeld(track, mag)
+    for _, other in ipairs(track.mags) do
+        if other ~= mag and other.held and not other.used then return true end
+    end
+
+    return false
+end
+
+local function updateFetch(track, info, time, dt, jumped, out)
+    local swapping = info.insert and time > info.insert - SANDTPIK.MagSwapBefore and time < info.insert + SANDTPIK.MagSwapAfter
+
+    if not out then
+        track.fetch = nil
+    elseif jumped and not track.fetch then
+        track.fetch = SANDTPIK.PouchHold
+    elseif track.fetch then
+        track.fetch = track.fetch - dt
+        if track.fetch <= 0 then track.fetch = nil end
+    end
+
+    for _, mag in ipairs(track.mags) do
+        if otherHeld(track, mag) then return false end
+    end
+
+    return out and (swapping or track.fetch ~= nil)
+end
+
+local function updateMag(track, mag, fetching)
+    if not mag.used or mag.off < SANDTPIK.MagSeated then
+        mag.hidden = false
+    elseif fetching then
+        mag.hidden = mag.hidden or track.weight > SANDTPIK.PouchHide
+    elseif mag.held then
+        mag.hidden = mag.hidden and track.seated
+    elseif mag.off > SANDTPIK.MagLoose then
+        mag.hidden = true
+    end
+end
+
+local function handShift(tpik, state, track)
+    local shift
+    if track.jump then
+        shift = Vector(track.jump)
+        shift:Rotate(tpik:GetAngles())
+    end
+
+    if track.weight > 0 and state.pouch then
+        local ply = tpik.SandTPIK_Weapon:GetOwner()
+        if IsValid(ply) then
+            local pouch = LocalToWorld(state.pouch, angle_zero, ply:GetPos(), ply:GetRenderAngles())
+            shift = shift or Vector()
+            shift = shift + (pouch - handMat:GetTranslation() - shift) * smooth(track.weight)
+        end
+    end
+
+    return shift
 end
 
 function SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
     local track = state.magTrack
     if not track or track.bones ~= bones then
-        track = { bones = bones, mags = collectMags(tpik, bones), seqs = {} }
+        track = { bones = bones, mags = collectMags(tpik, bones), seats = {}, seqs = {}, weight = 0 }
         state.magTrack = track
     end
 
@@ -152,13 +217,8 @@ function SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
     local info = sequenceInfo(wep, tpik, track, seq)
 
     if not info.reload then
-        if track.time then showMags(track) end
-        track.shift = nil
-
-        if info.idle and not track.rested and not state.blend then
-            for _, mag in ipairs(track.mags) do mag.rest = localPos(tpik, mag) end
-            track.rested = true
-        end
+        if track.time then resetTrack(track) end
+        if info.idle and not track.rested and not state.blend then captureSeats(tpik, track) end
         return
     end
 
@@ -168,26 +228,53 @@ function SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
     local now = RealTime()
     local dt = track.time and now - track.time or 0
     if track.seq ~= seq or dt > 0.1 then
-        showMags(track)
-        track.shift = nil
+        resetTrack(track)
         dt = 0
     end
     track.seq, track.time = seq, now
 
     local _, _, _, rate = SANDTPIK.GetAnimState(wep)
-    local time = tpik:GetCycle() * info.len
-    local swapping = info.insert and time > info.insert - SANDTPIK.MagInsertBefore and time < info.insert + SANDTPIK.MagInsertAfter
+    rate = rate or 1
 
-    updateHand(tpik, track, dt, rate or 1)
-    handMat:InvertTR()
-    for _, mag in ipairs(track.mags) do updateMag(tpik, track, mag, dt, now, swapping) end
+    local jumped = updateJump(tpik, track, dt, rate)
+    local out = readMags(tpik, track)
+    local fetching = updateFetch(track, info, tpik:GetCycle() * info.len, dt, jumped, out)
+
+    local step = fetching and dt / SANDTPIK.PouchIn or -dt / SANDTPIK.PouchOut
+    track.weight = mathMin(mathMax(track.weight + step * mathMax(rate, 1), 0), 1)
+
+    for _, mag in ipairs(track.mags) do updateMag(track, mag, fetching) end
+    track.shift = handShift(tpik, state, track)
 end
 
-function SANDTPIK.GetHandShift(tpik, state)
-    local track = state.magTrack
-    if not track or not track.shift then return end
+local function moveBone(ent, bone, shift)
+    local mat = copyBone(ent, bone, fingerMat)
+    if not mat then return end
 
-    local shift = Vector(track.shift)
-    shift:Rotate(tpik:GetAngles())
-    return shift
+    mat:SetTranslation(mat:GetTranslation() + shift)
+    ent:SetBoneMatrix(bone, mat)
+end
+
+function SANDTPIK.ApplyHandShift(ent, state)
+    local track = state.magTrack
+    local shift = track and track.shift
+    if not shift then return end
+
+    for _, name in ipairs(SANDTPIK.LeftHandBones) do
+        local bone = SANDTPIK.GetBone(ent, name)
+        if bone then moveBone(ent, bone, shift) end
+    end
+
+    for _, mag in ipairs(track.mags) do
+        if mag.held then
+            for _, bone in ipairs(mag.bones) do moveBone(ent, bone, shift) end
+        end
+    end
+end
+
+function SANDTPIK.StorePouch(ply, state)
+    local pelvis = SANDTPIK.GetBone(ply, "ValveBiped.Bip01_Pelvis")
+    if not pelvis or not copyBone(ply, pelvis, magMat) then return end
+
+    state.pouch = WorldToLocal(magMat:GetTranslation(), angle_zero, ply:GetPos(), ply:GetRenderAngles()) + SANDTPIK.PouchOffset
 end

@@ -417,8 +417,6 @@ local function hideParkedProps(wep, tpik, state)
     local count = #bones
     if count == 0 then return end
 
-    SANDTPIK.UpdateMagazine(wep, tpik, state, bones)
-
     local origin = tpik:GetPos()
     local fwd = tpik:GetAngles():Forward()
     local originX, originY, originZ = origin.x, origin.y, origin.z
@@ -456,7 +454,14 @@ local function mirrorBones(ent, numBones)
     local detailed = not state or state.detailed ~= false
 
     if detailed and wep.VMGrip then pcall(wep.VMGrip, wep, ent) end
-    if state then applyBlend(ent, state, numBones) end
+    if state then
+        applyBlend(ent, state, numBones)
+        if state.solving then
+            state.solving = false
+            SANDTPIK.UpdateMagazine(wep, ent, state, getPropBones(wep, ent, state))
+        end
+        SANDTPIK.ApplyHandShift(ent, state)
+    end
     if detailed and wep.VMMagRounds then pcall(wep.VMMagRounds, wep, ent) end
 end
 
@@ -1060,7 +1065,6 @@ local function applyToPlayer(ply, numBones)
     local spineX, spineY, spineZ = spinePos.x, spinePos.y, spinePos.z
     local clamp = SANDTPIK.BoneClamp
     local dropLeft = data.dropLeft
-    local shift = not dropLeft and SANDTPIK.GetHandShift(tpik, state)
     local src, dst, left = map.src, map.dst, map.left
 
     local modelScale = ply:GetModelScale()
@@ -1075,7 +1079,6 @@ local function applyToPlayer(ply, numBones)
         if not mat or not copyBone(ply, dst[k], localMat) then continue end
 
         local bonePos = mat:GetTranslation()
-        if shift and left[k] then bonePos:Add(shift) end
         bonePos.x = mathClamp(bonePos.x, spineX - clamp, spineX + clamp)
         bonePos.y = mathClamp(bonePos.y, spineY - clamp, spineY + clamp)
         bonePos.z = mathClamp(bonePos.z, spineZ - clamp, spineZ + clamp)
@@ -1093,6 +1096,8 @@ local function applyToPlayer(ply, numBones)
     if not dropLeft then
         solveArmPole(ply, state.left, SANDTPIK.ArmBones.Left, -1, state.limbUpper, state.limbFore, modelScale, data.eyeAng)
     end
+
+    SANDTPIK.StorePouch(ply, state)
 
     local eyeLocal = state.eyeLocal
     local headIdx = eyeLocal and getBone(ply, SANDTPIK.HeadBone)
@@ -1149,6 +1154,7 @@ function SANDTPIK.Solve(ply, wep)
     tpik:SetPos(pos)
     tpik:SetAngles(ang)
     tpik:InvalidateBoneCache()
+    state.solving = true
     tpik:SetupBones()
     state.posed = true
 

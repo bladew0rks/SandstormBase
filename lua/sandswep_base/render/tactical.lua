@@ -10,6 +10,12 @@ local laserTraceOut = {}
 local laserEndScratch, beamEndScratch = Vector(), Vector()
 
 local function DeviceEntity(wep, def, slotName)
+    if def == wep.Integrated then
+        local owner = wep:GetOwner()
+        local vm = IsValid(owner) and owner:GetViewModel()
+        return IsValid(vm) and vm or nil
+    end
+
     local found
     for _, ent in pairs(wep._vmAttEnts or {}) do
         local matches = IsValid(ent) and ent.SandSwepDef == def

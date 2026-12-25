@@ -220,6 +220,21 @@ local function OpticFrame(att)
     return fwd, up, fwd:Cross(up)
 end
 
+local lensBone = Matrix()
+local function BoneLens(ent, lens)
+    local bone = SandSwep.BoneId(ent, lens.Bone)
+    local matrix = bone and SandSwep.Math.CopyBone(ent, bone, lensBone)
+    if not matrix then return end
+
+    local pos, ang = LocalToWorld(lens.Pos, lens.Ang, matrix:GetTranslation(), matrix:GetAngles())
+    return { Pos = pos, Ang = ang }
+end
+
+local function AttachmentLens(ent, lens)
+    local id = SandSwep.AttachmentId(ent, lens.Attachment or "lens")
+    return id and ent:GetAttachment(id)
+end
+
 function SWEP:GetLensData(sight)
     if not sight or not sight.Lens then return end
 
@@ -232,10 +247,8 @@ function SWEP:GetLensData(sight)
     end
     if not IsValid(ent) then return end
 
-    local attId = SandSwep.AttachmentId(ent, sight.Lens.Attachment or "lens")
-    if not attId then return end
-
-    local att = ent:GetAttachment(attId)
+    local lens = sight.Lens
+    local att = lens.Bone and BoneLens(ent, lens) or AttachmentLens(ent, lens)
     if not att then return end
 
     local squash = ent.SandSwepSquash

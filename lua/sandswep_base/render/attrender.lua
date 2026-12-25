@@ -61,14 +61,15 @@ function SWEP:ApplyVMAttRounds()
 end
 
 function SWEP:PostDrawViewModel(vm)
-    if not next(self:GetAttachmentSlots()) then return end
-    self:UpdateVMAttachmentModels(vm)
-    self:ApplyVMAttRounds()
-
     local aimT = cvSightDev:GetBool() and 1 or self:GetAimProgress()
     local active = self:GetActiveSight()
 
-    self:DrawVMAttachments(vm, active, aimT)
-    self:DrawVMLaser(self:UpdateTacticalBeam())
+    if next(self:GetAttachmentSlots()) then
+        self:UpdateVMAttachmentModels(vm)
+        self:ApplyVMAttRounds()
+        self:DrawVMAttachments(vm, active, aimT)
+        self:DrawVMLaser(self:UpdateTacticalBeam())
+    end
+
     if aimT > 0.05 then self:DrawOpticOverlay(active, aimT) end
 end

@@ -84,12 +84,32 @@ local function ModelsCurrent(wep, key, vm)
         and key.model == vm:GetModel() and key.edit == wep._attEditVer and key.from == wep:GetMagSwapFrom()
 end
 
-local function AllValid(list)
+local function AllAttached(list)
     for i = 1, #list do
-        if not IsValid(list[i]) then return false end
+        local ent = list[i]
+        if not IsValid(ent) then return false end
+        if ent:IsEffectActive(EF_BONEMERGE) and not IsValid(ent:GetParent()) then return false end
     end
     return true
 end
+
+local lastWep
+
+hook.Add("Think", "SandSwep_ForcedHolster", function()
+    local ply = LocalPlayer()
+    if not IsValid(ply) then return end
+
+    local wep = ply:GetActiveWeapon()
+    if wep == lastWep then return end
+
+    local old = lastWep
+    lastWep = wep
+    if not IsValid(old) or not old.IsSandSwep then return end
+
+    old:ReleaseDeadzone()
+    old:RemoveVMAttachmentModels()
+    if not IsValid(wep) or not wep.IsSandSwep then old:ResetVMBodygroups() end
+end)
 
 local function SetupLighting(ent)
     ent:SetRenderMode(RENDERMODE_ENVIROMENTAL)
@@ -97,7 +117,7 @@ local function SetupLighting(ent)
 end
 
 function SWEP:UpdateVMAttachmentModels(vm)
-    if self._vmAttList and ModelsCurrent(self, self._vmAttKey, vm) and AllValid(self._vmAttList) then return end
+    if self._vmAttList and ModelsCurrent(self, self._vmAttKey, vm) and AllAttached(self._vmAttList) then return end
 
     self:RemoveVMAttachmentModels()
     self._vmAttEnts = {}

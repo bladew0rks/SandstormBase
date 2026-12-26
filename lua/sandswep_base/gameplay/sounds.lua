@@ -279,6 +279,35 @@ function SWEP:IsIndoors()
     return self._indoor
 end
 
+local SPACE_RANGE = 1200
+local SPACE_RAYS = 8
+local URBAN_WALLS = 4
+local LARGE_ROOM = 500
+
+function SWEP:GetSoundSpace()
+    local ct = CurTime()
+    if self._spaceCheck and self._spaceCheck > ct then return self._space end
+    self._spaceCheck = ct + 0.5
+
+    local owner = self:GetOwner()
+    local pos = IsValid(owner) and owner:GetShootPos() or self:GetPos()
+    local walls, total = 0, 0
+    for i = 1, SPACE_RAYS do
+        local dir = Angle(0, i * 360 / SPACE_RAYS, 0):Forward()
+        local tr = SandSwep.TraceLine(pos, pos + dir * SPACE_RANGE, nil, MASK_SOLID_BRUSHONLY)
+        if tr.Hit and not tr.HitSky then walls = walls + 1 end
+        total = total + tr.Fraction * SPACE_RANGE
+    end
+
+    if self:IsIndoors() then
+        self._space = total / SPACE_RAYS > LARGE_ROOM and "IndoorLarge" or "Indoor"
+    else
+        self._space = walls >= URBAN_WALLS and "Urban" or ""
+    end
+
+    return self._space
+end
+
 function SWEP:IsSuppressed()
     local cache = self:AttCache()
     if cache.sup == nil then
@@ -313,16 +342,24 @@ local function IsRawSound(snd)
     return isstring(snd) and (snd:find("%.wav$") or snd:find("%.mp3$") or snd:find("%.ogg$")) ~= nil
 end
 
+function SWEP:PickRoomShot(key)
+    local sounds = self.FireSounds or {}
+    if not sounds[key .. "Large"] or not self:IsIndoors() then return end
+
+    if self:GetSoundSpace() == "IndoorLarge" then key = key .. "Large" end
+    return sounds[key], key
+end
+
 function SWEP:PlaySuppressedFireSounds()
     local sounds = self.FireSounds or {}
     local single = sounds.CloseSingleSuppressed and (sounds.AutoUseSingle or self:GetFireMode() == "semi")
 
-    local close, key
-    if single then
+    local close, key = self:PickRoomShot("CloseSuppressedIndoor")
+    if not close and single then
         close, key = sounds.CloseSingleSuppressed, "CloseSingleSuppressed"
-    elseif sounds.CloseSuppressedIndoor and self:IsIndoors() then
+    elseif not close and sounds.CloseSuppressedIndoor and self:IsIndoors() then
         close, key = sounds.CloseSuppressedIndoor, "CloseSuppressedIndoor"
-    else
+    elseif not close then
         close, key = self:GetFireSound("CloseSuppressed"), "CloseSuppressed"
     end
 
@@ -405,23 +442,38 @@ function SWEP:QueueShotTail()
     table.insert(self._shotTails, ct + delay)
 end
 
+function SWEP:PickShotTail()
+    local fs = self.FireSounds
+    if self:IsSuppressed() then
+        local key = "ShotTailSuppressed"
+        if fs.ShotTailSuppressedIndoor and self:IsIndoors() then
+            key = "ShotTailSuppressed" .. self:GetSoundSpace()
+            if not fs[key] then key = "ShotTailSuppressedIndoor" end
+        end
+
+        return fs[key], fs[key .. "Volume"], SuppressedLevel(fs.ShotTailLevel or fs.CloseLevel)
+    end
+
+    local level = fs.ShotTailLevel or fs.CloseLevel
+    if fs.ShotTailUrban or fs.ShotTailIndoorLarge then
+        local key = "ShotTail" .. self:GetSoundSpace()
+        if fs[key] then return fs[key], fs[key .. "Volume"], level end
+    end
+
+    if fs.ShotTailIndoor and self:IsIndoors() then
+        return fs.ShotTailIndoor, fs.ShotTailIndoorVolume, level
+    end
+
+    return fs.ShotTail, nil, level
+end
+
 function SWEP:UpdateShotTail()
     local queue = self._shotTails
     if not queue or not queue[1] or CurTime() < queue[1] then return end
     while queue[1] and CurTime() >= queue[1] do table.remove(queue, 1) end    -- only the newest due one matters
 
     local fs = self.FireSounds
-    local level = fs.ShotTailLevel or fs.CloseLevel
-    local snd, vol
-    if self:IsSuppressed() then
-        snd, vol = fs.ShotTailSuppressed, fs.ShotTailSuppressedVolume
-        level = SuppressedLevel(level)
-    elseif fs.ShotTailIndoor and self:IsIndoors() then
-        snd, vol = fs.ShotTailIndoor, fs.ShotTailIndoorVolume
-    else
-        snd = fs.ShotTail
-    end
-
+    local snd, vol, level = self:PickShotTail()
     self:EmitShotLayer(snd, level, fs.ShotTailPitch, vol or fs.ShotTailVolume, CHAN_SHOTTAIL, "ShotTail")
 end
 
@@ -447,6 +499,8 @@ function SWEP:UpdateBurstTail()
     if CLIENT and not IsFirstTimePredicted() then return end
 
     local fs = self.FireSounds
+    if fs.RoomShotsRing and self:IsIndoors() then return end
+
     local level = fs.BurstTailLevel or fs.CloseLevel
     local snd, vol
     if self:IsSuppressed() then
@@ -475,16 +529,16 @@ function SWEP:PlayFireSounds(clipAfter)
     local semi = sounds.CloseSingle and (sounds.AutoUseSingle or self:GetFireMode() == "semi")
     local inside = self:IsIndoors()
 
-    local close, key
-    if semi then
+    local close, key = self:PickRoomShot("CloseIndoor")
+    if not close and semi then
         if inside and sounds.CloseSingleIndoor then
             close, key = sounds.CloseSingleIndoor, "CloseSingleIndoor"
         else
             close, key = sounds.CloseSingle, "CloseSingle"
         end
-    elseif inside and sounds.CloseIndoor then
+    elseif not close and inside and sounds.CloseIndoor then
         close, key = sounds.CloseIndoor, "CloseIndoor"
-    else
+    elseif not close then
         close, key = self:GetFireSound("Close"), "Close"
     end
 

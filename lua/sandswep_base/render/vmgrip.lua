@@ -488,9 +488,12 @@ local function ReuseFrameCache(vm, frameCache)
     gfBase:SetAngles(vm:GetAngles())
 
     for k = 1, frameCache.n do
+        local bone = frameCache.ids[k]
+        if not CopyBone(vm, bone, gfTmp) then continue end
+
         gfTmp:Set(gfBase)
         gfTmp:Mul(frameCache.loc[k])
-        vm:SetBoneMatrix(frameCache.ids[k], gfTmp)
+        vm:SetBoneMatrix(bone, gfTmp)
     end
 end
 

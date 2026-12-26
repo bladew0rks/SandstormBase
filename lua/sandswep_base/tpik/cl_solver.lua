@@ -636,37 +636,6 @@ local function limitedEye(ply, safe)
     return Angle(mathClamp(math.NormalizeAngle(eye.p), -limit, limit), eye.y, 0)
 end
 
-local function isFireSequence(tpik, state, seq)
-    local fires = state.fires
-    if not fires then
-        fires = {}
-        state.fires = fires
-    end
-
-    if fires[seq] == nil then
-        local name = string.lower(tpik:GetSequenceName(seq) or "")
-        fires[seq] = string.find(name, "fire", 1, true) ~= nil and not string.find(name, "dry", 1, true)
-            and not string.find(name, "firemode", 1, true) and not string.find(name, "firesel", 1, true)
-    end
-
-    return fires[seq]
-end
-
-local function hasFired(wep, ply, tpik, state)
-    if ply == LocalPlayer() then
-        local clip, last = wep:Clip1(), state.kickClip
-        state.kickClip = clip
-
-        return last ~= nil and clip == last - 1
-    end
-
-    local seq, start = SANDTPIK.GetAnimState(wep)
-    local last = state.kickStart
-    state.kickStart = start
-
-    return last ~= nil and start ~= last and seq >= 0 and isFireSequence(tpik, state, seq)
-end
-
 local function computePose(wep, ply, tpik, state)
     local origin = eyeOrigin(ply)
     local ang = limitedEye(ply, smooth(state.safe or 0))
@@ -704,7 +673,7 @@ local function computePose(wep, ply, tpik, state)
     end
 
     if wep.ApplyWorldKick then
-        pos = wep:ApplyWorldKick(pos, ang, right, fwd, up, aimT, hasFired(wep, ply, tpik, state))
+        pos = wep:ApplyWorldKick(pos, ang, right, fwd, up, aimT)
     end
 
     local reloading = wep.IsReloading and wep:IsReloading()

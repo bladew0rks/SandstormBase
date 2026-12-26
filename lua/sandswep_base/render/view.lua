@@ -676,6 +676,14 @@ local HIP_PIVOT = Vector(0, -10, -2.4)
 local AIM_PIVOT = Vector(0, -13, -1.0)
 local RAND_DIR = { -1.35, -1.25, -1.125, -1, -0.75, -0.75, 0.75, 0.75, 1, 1.125, 1.25, 1.35 }
 
+local function HasNewShot(wep, st, now)
+    local shots, last = wep:GetShotCount(), st.shots
+    local watched = last ~= nil and now - st.shotsAt < 0.5
+    st.shots, st.shotsAt = shots, now
+
+    return watched and shots ~= last
+end
+
 local function VMKickSpring(wep, cfg, aimT)
     local st = wep._vmk
     if not st or not st.spring then
@@ -717,12 +725,8 @@ local function VMKickSpring(wep, cfg, aimT)
     if not st.sx then st.sx, st.sv, st.rf = { 0, 0, 0 }, { 0, 0, 0 }, 1 end
     if not st.jx then st.jx, st.jv = { 0, 0, 0, 0 }, { 0, 0, 0, 0 } end
 
-    local clip = wep:Clip1()
-    local lastClip = wep._vmkClip
-    wep._vmkClip = clip
-
     local now = RealTime()
-    if lastClip and clip == lastClip - 1 then
+    if HasNewShot(wep, st, now) then
         if now - st.lastShot > 0.28 then
             st.rec = 0
         end
@@ -1036,12 +1040,8 @@ local function VMKick(wep, aimT)
 
     local acc = cfg.Accumulate
 
-    local clip = wep:Clip1()
-    local lastClip = wep._vmkClip
-    wep._vmkClip = clip
-
     local now = RealTime()
-    if lastClip and clip == lastClip - 1 then
+    if HasNewShot(wep, st, now) then
         local list = aimT > 0.5 and (set.Aim or set.Hip) or set.Hip
         local mult = (cfg.Scale or 1) * wep:GetStatMult("Recoil") * (aimT > 0.5 and (cfg.AimScale or 1) or 1)
         local plays = st.plays
@@ -1165,19 +1165,18 @@ end
 
 local worldAxes = {}
 
-function SWEP:ApplyWorldKick(pos, ang, right, fwd, up, aimT, shot)
+function SWEP:ApplyWorldKick(pos, ang, right, fwd, up, aimT)
     if not self.VMRecoil then return pos end
 
-    local vmk, vmkClip, kickCam, kickFov = self._vmk, self._vmkClip, self._kickCam, self._kickFov
-    local clip = self:Clip1()
-    self._vmk, self._vmkClip = self._vmkWorld, shot and clip + 1 or clip
+    local vmk, kickCam, kickFov = self._vmk, self._kickCam, self._kickFov
+    self._vmk = self._vmkWorld
 
     local kick = VMKick(self, aimT)
     local state = self._vmk
     if state and state.spring then state.climbP, state.climbY = 0, 0 end
 
     self._vmkWorld = state
-    self._vmk, self._vmkClip, self._kickCam, self._kickFov = vmk, vmkClip, kickCam, kickFov
+    self._vmk, self._kickCam, self._kickFov = vmk, kickCam, kickFov
     if not kick then return pos end
 
     worldAxes[1], worldAxes[2], worldAxes[3] = right, fwd, up

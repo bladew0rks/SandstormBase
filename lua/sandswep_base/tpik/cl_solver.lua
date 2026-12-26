@@ -1149,6 +1149,32 @@ local function isDetailed(ply, isLocal)
     return lod <= 0 or EyePos():DistToSqr(ply:GetPos()) <= lod * lod
 end
 
+local function leanBody(ply, lean)
+    local last = ply.SandTPIK_Lean or 0
+    local bone = lean ~= last and getBone(ply, "ValveBiped.Bip01_Spine2")
+    if not bone then return end
+
+    ply:ManipulateBoneAngles(bone, ply:GetManipulateBoneAngles(bone) - Angle(0, lean - last, 0))
+    ply.SandTPIK_Lean = lean
+end
+
+local function kickBody(ply, wep, state)
+    local shots = wep:GetShotCount()
+    local kick = state.kick or 0
+    if state.shots and shots ~= state.shots then
+        local recoil = mathClamp(wep.Primary.Recoil or 1, 0.3, 4) * wep:GetStatMult("Recoil") * wep:GetRecoilScale()
+        kick = math.min(kick + 2 + recoil * 1.5, 8)
+    end
+    state.shots = shots
+
+    local dt = VisualFrameTime()
+    state.kick = SandSwep.Math.Damp(kick, 0, 10, dt)
+    state.lean = SandSwep.Math.Damp(state.lean or 0, state.kick, 30, dt)
+    if state.lean < 0.01 then state.lean = 0 end
+
+    leanBody(ply, state.lean)
+end
+
 function SANDTPIK.Solve(ply, wep)
     local tpik = ensureModel(wep)
     if not IsValid(tpik) then return end
@@ -1195,6 +1221,7 @@ function SANDTPIK.Solve(ply, wep)
     data.wep, data.tpik, data.frame = wep, tpik, FrameNumber()
     data.dropLeft = shouldDropLeftHand(ply, wep)
     data.eyeAng = limitedEye(ply, smooth(state.safe or 0))
+    kickBody(ply, wep, state)
 
     if not wep.SandTPIK_Warned and handMap(ply, tpik, state).n == 0 then
         wep.SandTPIK_Warned = true
@@ -1269,6 +1296,7 @@ hook.Add("PrePlayerDraw", "SandTPIK", function(ply, flags)
 
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) then
+        leanBody(ply, 0)
         if IsValid(ply.SandTPIK_Weapon) then removeModel(ply.SandTPIK_Weapon) end
         ply.SandTPIK_Weapon = nil
         return
@@ -1280,6 +1308,7 @@ hook.Add("PrePlayerDraw", "SandTPIK", function(ply, flags)
     end
 
     if not SANDTPIK.ShouldRun(ply, wep) then
+        leanBody(ply, 0)
         if not wep.SandTPIK_Model then return end
 
         local since = wep.SandTPIK_BlockedAt

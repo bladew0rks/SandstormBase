@@ -223,6 +223,15 @@ local function ScaleBone(vm, cur, id, hide)
     cur.hidden[id] = hide or nil
 end
 
+local function ScaleShared(vm, cur, other, id, hide)
+    if not hide and other and other.hidden[id] then
+        cur.hidden[id] = nil
+        return
+    end
+
+    ScaleBone(vm, cur, id, hide)
+end
+
 local function ResetHidden(vm, cur)
     if not cur then return end
 
@@ -269,7 +278,7 @@ function SWEP:ApplyParkedBones(vm)
             local window = windows[i]
             if window and (cycle < window[1] or cycle > window[2]) then hide = true end
             if cfg[i].Rounds and cfg[i].Rounds ~= clip then hide = true end
-            ScaleBone(vm, cur, id, hide)
+            ScaleShared(vm, cur, vm.SandSwepMagRounds, id, hide)
         end
     end
 end
@@ -356,8 +365,8 @@ function SWEP:ApplyMagRoundBones(vm)
     if cur.n == rounds and cur.c == caseCount then return end
     cur.n, cur.c = rounds, caseCount
 
-    for i, id in pairs(cur.ids) do ScaleBone(vm, cur, id, rounds < i or (cases ~= nil and caseCount < i)) end
-    for i, id in pairs(cur.cids) do ScaleBone(vm, cur, id, caseCount < i) end
+    for i, id in pairs(cur.ids) do ScaleShared(vm, cur, vm.SandSwepParked, id, rounds < i or (cases ~= nil and caseCount < i)) end
+    for i, id in pairs(cur.cids) do ScaleShared(vm, cur, vm.SandSwepParked, id, caseCount < i) end
 end
 
 local function ClearParked(vm)

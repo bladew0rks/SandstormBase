@@ -223,6 +223,12 @@ local function ScaleBone(vm, cur, id, hide)
     cur.hidden[id] = hide or nil
 end
 
+local function MatchWindow(name, list)
+    for pattern, window in pairs(list or {}) do
+        if string.find(name, pattern) then return window end
+    end
+end
+
 local function ScaleShared(vm, cur, other, id, hide)
     if not hide and other and other.hidden[id] then
         cur.hidden[id] = nil
@@ -246,7 +252,7 @@ function SWEP:ApplyParkedBones(vm)
     local cur = vm.SandSwepParked
     if not cur or cur.model ~= model or cur.cfg ~= cfg then
         ResetHidden(vm, cur)
-        cur = { model = model, cfg = cfg, ids = {}, hidden = {}, seqHide = {}, windows = {} }
+        cur = { model = model, cfg = cfg, ids = {}, hidden = {}, seqHide = {}, windows = {}, gone = {} }
         for i = 1, #cfg do cur.ids[i] = SandSwep.BoneId(vm, cfg[i].Bone) end
         vm.SandSwepParked = cur
     end
@@ -256,27 +262,25 @@ function SWEP:ApplyParkedBones(vm)
         cur.seq = seq
         cur.name = vm:GetSequenceName(seq) or ""
 
-        local seqHide, windows = cur.seqHide, cur.windows
+        local seqHide, windows, gone = cur.seqHide, cur.windows, cur.gone
         for i = 1, #cfg do
             local entry = cfg[i]
             seqHide[i] = (entry.Show and not SeqMatches(cur.name, entry.Show)) or SeqMatches(cur.name, entry.Hide)
-            windows[i] = nil
-            if entry.Window then
-                for pattern, window in pairs(entry.Window) do
-                    if string.find(cur.name, pattern) then windows[i] = window end
-                end
-            end
+            windows[i] = MatchWindow(cur.name, entry.Window)
+            gone[i] = MatchWindow(cur.name, entry.Gone)
         end
     end
 
     local cycle, clip = vm:GetCycle(), self:Clip1()
-    local ids, seqHide, windows = cur.ids, cur.seqHide, cur.windows
+    local ids, seqHide, windows, gone = cur.ids, cur.seqHide, cur.windows, cur.gone
     for i = 1, #cfg do
         local id = ids[i]
         if id then
             local hide = seqHide[i]
             local window = windows[i]
             if window and (cycle < window[1] or cycle > window[2]) then hide = true end
+            local gap = gone[i]
+            if gap and cycle > gap[1] and cycle <= gap[2] then hide = true end
             if cfg[i].Rounds and cfg[i].Rounds ~= clip then hide = true end
             ScaleShared(vm, cur, vm.SandSwepMagRounds, id, hide)
         end

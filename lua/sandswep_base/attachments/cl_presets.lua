@@ -6,6 +6,8 @@ local MenuButton, CrossIcon = Internal.MenuButton, Internal.CrossIcon
 local Leaf, StoreRect, Place = Internal.Leaf, Internal.StoreRect, Internal.Place
 local L = rtxlib.layout
 
+local cvSpawnPresets = GetConVar("sv_sandswep_spawn_presets")
+
 local PRESET_DIR = "sandswep/presets"
 local SPAWN_FILE = PRESET_DIR .. "/_spawn.json"
 local CODE_PREFIX = "SSW1:"
@@ -159,6 +161,7 @@ end
 
 local function RefreshPresetCombo(ps)
     local combo, class, list = ps.combo, ps.class, ps.list
+    if not combo then return end
 
     ps.refreshing = true
     combo:Clear()
@@ -282,17 +285,19 @@ local function LayoutPresets(ps)
 
         Leaf({ id = "list", w = L.Grow(), h = L.Grow() })
 
-        L.Open({ w = L.Grow(), padding = { 0, pad, 0, 0 } })
-            Leaf({ id = "label", w = math.Round(150 * scale), h = btnH })
-            Leaf({ id = "combo", w = L.Grow(), h = btnH })
-        L.Close()
+        if cvSpawnPresets:GetBool() then
+            L.Open({ w = L.Grow(), padding = { 0, pad, 0, 0 } })
+                Leaf({ id = "label", w = math.Round(150 * scale), h = btnH })
+                Leaf({ id = "combo", w = L.Grow(), h = btnH })
+            L.Close()
+        end
     L.Close()
     L.End()
 
     local rects = ps.rects
     StoreRect(rects, "close")
     StoreRect(rects, "list")
-    StoreRect(rects, "label")
+    if cvSpawnPresets:GetBool() then StoreRect(rects, "label") end
 end
 
 local function AddPresetActions(ps)
@@ -355,6 +360,8 @@ local function AddPresetBrowser(ps)
         surface.SetDrawColor(COL_LINE.r, COL_LINE.g, COL_LINE.b, COL_LINE.a)
         surface.DrawRect(0, 0, w, h)
     end
+
+    if not ps.rects.label then return end
 
     local combo = vgui.Create("DComboBox", panel)
     Place(combo, "combo")
@@ -427,6 +434,7 @@ local function OpenPresets(st)
             DrawSpaced("NO PRESETS YET", "SandAtt_Small", pad, sepY + math.Round(16 * scale), COL_DIM, 2)
         end
 
+        if not label then return end
         DrawSpaced("SPAWN WITH:", "SandAtt_Item", label.x, label.y + (label.h - draw.GetFontHeight("SandAtt_Item")) / 2, COL_TEXT, math.Round(2 * scale))
     end
 end

@@ -35,6 +35,7 @@ CreateConVar("sv_sandswep_vehicle_damage", "1", FLAGS, "Multiplies launcher dama
 CreateConVar("sv_sandswep_resupply_mags", "3", FLAGS, "Magazines the ammo box and the resupply crate give per use", 1, 20)
 CreateConVar("sv_sandswep_ammobox_uses", "1", FLAGS, "How many times an ammo box can be used before it is gone", 1, 100)
 CreateConVar("sv_sandswep_session_loadouts", "1", FLAGS, "Remember each player's attachments per weapon until the map changes", 0, 1)
+CreateConVar("sv_sandswep_spawn_presets", "1", FLAGS, "New weapons come with the attachment preset the player picked", 0, 1)
 
 if SERVER then return end
 

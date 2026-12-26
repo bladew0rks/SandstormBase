@@ -1,6 +1,7 @@
 SandSwep = SandSwep or {}
 
 local cvSession = GetConVar("sv_sandswep_session_loadouts")
+local cvPresets = GetConVar("sv_sandswep_spawn_presets")
 
 if CLIENT then return end
 
@@ -54,7 +55,7 @@ function SandSwep.RestoreSessionLoadout(wep, ply)
     if not IsValid(ply) or not ply:IsPlayer() then return end
 
     local class, id = wep:GetClass(), key(ply)
-    local saved = SandSwep.SpawnPresets[id] and SandSwep.SpawnPresets[id][class]
+    local saved = cvPresets:GetBool() and SandSwep.SpawnPresets[id] and SandSwep.SpawnPresets[id][class]
     if not saved and cvSession:GetBool() then
         saved = SandSwep.SessionLoadouts[id] and SandSwep.SessionLoadouts[id][class]
     end

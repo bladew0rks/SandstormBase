@@ -339,6 +339,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:NumSlider("Free aim size", "sv_sandswep_freeaim_scale", 0, 3, 2)
         panel:CheckBox("Track individual magazines", "sv_sandswep_magazines")
         panel:CheckBox("Remember attachments until map change", "sv_sandswep_session_loadouts")
+        panel:CheckBox("Players can spawn with their own presets", "sv_sandswep_spawn_presets")
         panel:CheckBox("Shotguns breach doors", "sv_sandswep_shotgun_breach")
         panel:CheckBox("Explosives breach doors", "sv_sandswep_explosive_breach")
         panel:NumSlider("Breached door respawn (s)", "sv_sandswep_breach_respawn", 0, 120, 0)
@@ -351,7 +352,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
 
         ResetButton(panel, {"sv_sandswep_barrelbullets", "sv_sandswep_first_draw", "sv_sandswep_recoil_mult", "sv_sandswep_crouch_recoil", "sv_sandswep_reload_speed", "sv_sandswep_sprint_reload", "sv_sandswep_manual_cycle", "sv_sandswep_hearing_loss", "sv_sandswep_block_flashlight", "sv_sandswep_damage_mult", "sv_sandswep_vehicle_damage",
             "sv_sandswep_freeaim", "sv_sandswep_freeaim_scale", "sv_sandswep_magazines",
-            "sv_sandswep_session_loadouts", "sv_sandswep_shotgun_breach", "sv_sandswep_explosive_breach", "sv_sandswep_breach_respawn", "sv_sandswep_nvg_allow",
+            "sv_sandswep_session_loadouts", "sv_sandswep_spawn_presets", "sv_sandswep_shotgun_breach", "sv_sandswep_explosive_breach", "sv_sandswep_breach_respawn", "sv_sandswep_nvg_allow",
             "sv_sandswep_flash_tinnitus", "sv_sandswep_flash_slow", "sv_sandswep_frag_damage"})
     end)
 

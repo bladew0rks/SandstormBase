@@ -70,6 +70,7 @@ local MODULES = {
     "render/casings",
     "render/belts",
     "gameplay/barrel",
+    "gameplay/hearing",
 }
 
 for _, name in ipairs(MODULES) do

@@ -232,6 +232,7 @@ function SWEP:FireShot()
     self:SetNextPrimaryFire(CurTime() + delay)
     self:PlayFireSounds(self:Clip1() - 1)
     self:ArmBurstTail(60 / self:GetRPM())
+    self:UpdateHearingLoss()
     self:SetVMPlaybackRate(1)
     if self.Launcher then
         self:ShootProjectile()

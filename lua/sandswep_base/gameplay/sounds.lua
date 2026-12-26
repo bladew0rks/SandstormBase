@@ -420,26 +420,27 @@ function SWEP:EmitShotLayer(snd, level, pitch, volume, chan, key)
     end
 end
 
-local CHAN_SHOTTAIL = 150
+local CHAN_TAIL_BASE, CHAN_TAIL_COUNT = 150, 4
+local TAIL_GAP = 0.25
 local CHAN_SHOT_BASE, CHAN_SHOT_COUNT = 160, 40
 function SWEP:NextShotChannel()
     self._shotChan = (self._shotChan or 0) % CHAN_SHOT_COUNT + 1
     return CHAN_SHOT_BASE + self._shotChan - 1
 end
+
 function SWEP:QueueShotTail()
     local fs = self.FireSounds
     if not fs or not (fs.ShotTail or fs.ShotTailIndoor or fs.ShotTailSuppressed) then return end
     if CLIENT and not IsFirstTimePredicted() then return end
 
-    self._shotTails = self._shotTails or {}
     local ct = CurTime()
-    for i = #self._shotTails, 1, -1 do
-        if self._shotTails[i] > ct then table.remove(self._shotTails, i) end
-    end
-
+    local interval = 60 / self:GetRPM() * 1.5
     local delay = fs.ShotTailDelay or 0.15
-    if self:GetBurstLeft() > 0 then delay = math.max(delay, 60 / self:GetRPM() * 1.5) end
-    table.insert(self._shotTails, ct + delay)
+    if self:GetBurstLeft() > 0 then delay = math.max(delay, interval) end
+
+    self._tailDue = self._tailDue or ct + delay
+    self._tailLastDue = ct + delay
+    self._tailFiringUntil = ct + interval
 end
 
 function SWEP:PickShotTail()
@@ -467,14 +468,35 @@ function SWEP:PickShotTail()
     return fs.ShotTail, nil, level
 end
 
+function SWEP:IsPlayingRoomTail()
+    local fs = self.FireSounds
+    return (self:IsSuppressed() and fs.ShotTailSuppressedIndoor or not self:IsSuppressed() and fs.ShotTailIndoorLarge) and self:IsIndoors()
+end
+
+function SWEP:IsHoldingFire()
+    if self:GetBurstLeft() > 0 then return true end
+    if self:GetFireMode() ~= "auto" or self:Clip1() <= 0 then return false end
+
+    local owner = self:GetOwner()
+    return IsValid(owner) and owner:IsPlayer() and owner:KeyDown(IN_ATTACK)
+end
+
 function SWEP:UpdateShotTail()
-    local queue = self._shotTails
-    if not queue or not queue[1] or CurTime() < queue[1] then return end
-    while queue[1] and CurTime() >= queue[1] do table.remove(queue, 1) end    -- only the newest due one matters
+    local due = self._tailDue
+    local ct = CurTime()
+    if not due or ct < due then return end
+
+    local firing = ct < self._tailFiringUntil and self:IsHoldingFire()
+    if not firing and ct < self._tailLastDue then return end
+    if firing and (self:IsPlayingRoomTail() or ct - (self._tailPlayed or 0) < TAIL_GAP) then return end
+
+    self._tailDue = ct < self._tailLastDue and self._tailLastDue or nil
+    self._tailPlayed = ct
+    self._tailChan = (self._tailChan or 0) % CHAN_TAIL_COUNT + 1
 
     local fs = self.FireSounds
     local snd, vol, level = self:PickShotTail()
-    self:EmitShotLayer(snd, level, fs.ShotTailPitch, vol or fs.ShotTailVolume, CHAN_SHOTTAIL, "ShotTail")
+    self:EmitShotLayer(snd, level, fs.ShotTailPitch, vol or fs.ShotTailVolume, CHAN_TAIL_BASE + self._tailChan - 1, "ShotTail")
 end
 
 function SWEP:ArmBurstTail(interval)

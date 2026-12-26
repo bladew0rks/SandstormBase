@@ -275,6 +275,7 @@ function FX.WeaponShot(wep, thirdPerson)
     if name then
         local pos = FX.Play(wep, name, fp)
         if pos and not suppressed then Light(pos, fp, cfg) end
+        if pos then hook.Run("SandSwep_MuzzleFlash", wep, pos, fp) end
     end
 end
 

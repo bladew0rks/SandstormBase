@@ -365,13 +365,18 @@ function SWEP:EmitShotLayer(snd, level, pitch, volume, chan, key)
         if string.find(snd, "^[%w_]") then snd = ")" .. snd end
         if istable(pitch) then pitch = math.random(pitch[1], pitch[2]) end
         if key and key:sub(1, 5) == "Close" then self._lastShotKey, self._lastShotPitch = key, pitch end
-        local gain = key and key:sub(1, 5) == "Close" and self.FireSounds and self.FireSounds.CloseGain
-        if gain and gain > 1 then
-            local each = math.min((volume or 1) * gain / 2, 1)
+        local fs = self.FireSounds
+        local gain = key and key:sub(1, 5) == "Close" and fs and (fs[string.gsub(key, "Large$", "") .. "Gain"] or fs.CloseGain)
+        local total = (volume or 1) * (gain or 1)
+        if total > 1 then
+            local copies = math.ceil(total)
+            local each = total / copies
             self:EmitSound(snd, level or 75, pitch or 100, each, chan or CHAN_STATIC)
-            self:EmitSound(snd, level or 75, pitch or 100, each, self:NextShotChannel())
+            for _ = 2, copies do
+                self:EmitSound(snd, level or 75, pitch or 100, each, self:NextShotChannel())
+            end
         else
-            self:EmitSound(snd, level or 75, pitch or 100, volume or 1, chan or CHAN_STATIC)
+            self:EmitSound(snd, level or 75, pitch or 100, total, chan or CHAN_STATIC)
         end
     else
         self:EmitSound(snd)
@@ -379,7 +384,7 @@ function SWEP:EmitShotLayer(snd, level, pitch, volume, chan, key)
 end
 
 local CHAN_SHOTTAIL = 150
-local CHAN_SHOT_BASE, CHAN_SHOT_COUNT = 136, 8
+local CHAN_SHOT_BASE, CHAN_SHOT_COUNT = 160, 40
 function SWEP:NextShotChannel()
     self._shotChan = (self._shotChan or 0) % CHAN_SHOT_COUNT + 1
     return CHAN_SHOT_BASE + self._shotChan - 1

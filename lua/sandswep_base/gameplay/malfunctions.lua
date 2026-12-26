@@ -90,6 +90,19 @@ function SWEP:CanFixMalfunction(kind)
     return self:HasAnim("malf_fix_" .. MALF_KEYS[kind])
 end
 
+function SWEP:GetMalfunctionPool()
+    local weights, total, pool = Config(self, "Weights"), 0, {}
+    for kind, key in ipairs(MALF_KEYS) do
+        local weight = weights[key] or 0
+        if weight > 0 and self:CanFixMalfunction(kind) then
+            total = total + weight
+            pool[#pool + 1] = { kind, total }
+        end
+    end
+
+    return pool, total
+end
+
 function SWEP:RollMalfunction()
     if not self:UsesMalfunctions() then return MALF_NONE end
 
@@ -99,14 +112,7 @@ function SWEP:RollMalfunction()
     local seed = self:GetShotCount()
     if util.SharedRandom("sandswep_malf", 0, 1, seed) >= chance then return MALF_NONE end
 
-    local weights, total, pool = Config(self, "Weights"), 0, {}
-    for kind, key in ipairs(MALF_KEYS) do
-        local weight = weights[key] or 0
-        if weight > 0 and self:CanFixMalfunction(kind) then
-            total = total + weight
-            pool[#pool + 1] = { kind, total }
-        end
-    end
+    local pool, total = self:GetMalfunctionPool()
     if total <= 0 then return MALF_NONE end
 
     local pick = util.SharedRandom("sandswep_malf_kind", 0, total, seed)
@@ -323,7 +329,17 @@ if SERVER then
         local wep = ply:GetActiveWeapon()
         if not IsValid(wep) or not wep.UsesMalfunctions or not wep:UsesMalfunctions() then return end
 
-        local kind = table.KeyFromValue(MALF_KEYS, string.lower(args[1] or "")) or math.random(#MALF_KEYS)
+        local kind = table.KeyFromValue(MALF_KEYS, string.lower(args[1] or ""))
+        if not kind then
+            local pool = wep:GetMalfunctionPool()
+            if #pool == 0 then
+                ply:ChatPrint("[sandswep] this weapon has no malfunctions")
+                return
+            end
+
+            kind = pool[math.random(#pool)][1]
+        end
+
         if not wep:CanFixMalfunction(kind) then
             ply:ChatPrint("[sandswep] this weapon has no " .. MALF_KEYS[kind] .. " animation")
             return

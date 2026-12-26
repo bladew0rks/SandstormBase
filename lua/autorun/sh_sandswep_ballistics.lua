@@ -978,6 +978,11 @@ local PALETTES = {
         GlowHot = Color(14, 255, 24), GlowCold = Color(5, 100, 9),
         Light = Color(40, 255, 50),
     },
+    blue = {
+        CoreHot = Color(190, 220, 255), CoreCold = Color(40, 80, 200),
+        GlowHot = Color(60, 120, 255), GlowCold = Color(15, 35, 120),
+        Light = Color(90, 150, 255),
+    },
 }
 
 local function Palette(v)

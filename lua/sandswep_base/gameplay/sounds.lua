@@ -7,7 +7,7 @@ local SOUNDSETS = { "reload", "reload_empty", "reload_quick", "reload_quick_empt
     "malf_fix_softslide", "malf_fix_hardslide", "magswap",
     "malf_check_misfire", "malf_check_feed", "malf_check_shell", "malf_check_softslide", "malf_check_hardslide",
     "gl_in_rifleempty", "gl_in_glempty", "gl_in_rifleempty_glempty",
-    "gl_out_rifleempty", "gl_out_glempty", "gl_out_rifleempty_glempty" }
+    "gl_out_rifleempty", "gl_out_glempty", "gl_out_rifleempty_glempty", "bipod_in", "bipod_out" }
 
 local SOUNDSET_ANIM = {
     reload = "reload", reload_empty = "reload_empty",
@@ -24,6 +24,7 @@ local SOUNDSET_ANIM = {
     malf_check_softslide = "malf_check_softslide", malf_check_hardslide = "malf_check_hardslide",
     gl_in_rifleempty = "gl_in_rifleempty", gl_in_glempty = "gl_in_glempty", gl_in_rifleempty_glempty = "gl_in_rifleempty_glempty",
     gl_out_rifleempty = "gl_out_rifleempty", gl_out_glempty = "gl_out_glempty", gl_out_rifleempty_glempty = "gl_out_rifleempty_glempty",
+    bipod_in = "bipod_in", bipod_out = "bipod_out",
 }
 
 local SOUNDSET_FALLBACK = {

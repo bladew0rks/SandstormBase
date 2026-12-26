@@ -20,7 +20,7 @@ local function LoadoutWeapon(ply)
 
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) or not wep.IsSandSwep or not wep.ApplyLoadout then return end
-    if wep:ActionBlocks("customize") then return end
+    if not wep:CanCustomize() then return end
 
     local now = SysTime()
     if (attachCD[ply] or 0) > now then return end
@@ -108,7 +108,7 @@ concommand.Add("sandswep_attachskin", function(ply, _, args)
 
     local wep = ply:GetActiveWeapon()
     if not IsValid(wep) or not wep.IsSandSwep or not wep.SetSlotSkin then return end
-    if wep:ActionBlocks("customize") then return end
+    if not wep:CanCustomize() then return end
 
     local slot, skin = args[1], tonumber(args[2] or "")
     if not slot or not skin then return end
@@ -142,7 +142,7 @@ concommand.Add("sandswep_attach", function(ply, _, args)
 
     local now = SysTime()
     if (attachCD[ply] or 0) > now then return end
-    if wep:ActionBlocks("customize") then return end
+    if not wep:CanCustomize() then return end
     attachCD[ply] = now + 0.15
 
     if wep:CanAttach(slot, id) then

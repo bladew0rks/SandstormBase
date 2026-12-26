@@ -37,6 +37,10 @@ function SWEP:ActionBlocks(what)
     return def ~= nil and def.Blocks[what] == true
 end
 
+function SWEP:CanCustomize()
+    return not self:ActionBlocks("customize") and hook.Run("SandSwep_CanCustomize", self:GetOwner(), self) ~= false
+end
+
 function SWEP:GetActionProgress()
     local start = self:GetActionStart()
     local duration = math.max(self:GetActionUntil() - start, 0.001)

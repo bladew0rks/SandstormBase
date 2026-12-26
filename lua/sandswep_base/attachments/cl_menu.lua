@@ -22,7 +22,7 @@ local function ActiveSandSwep()
 end
 
 local function CustomizeBlocked(wep)
-    if wep:ActionBlocks("customize") then return true end
+    if not wep:CanCustomize() then return true end
 
     local vm = IsValid(LocalPlayer()) and LocalPlayer():GetViewModel()
     local entry = wep.GetAnimEntry and wep:GetAnimEntry("ready")

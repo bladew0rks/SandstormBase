@@ -371,6 +371,10 @@ local function DrawPIPImage(wep, sight, lens, lensPos, aimT)
             radius = depth * wep._pipQuadTan
         end
 
+        render.SetStencilReferenceValue(3)
+        render.SetStencilTestMask(1)
+        render.SetStencilPassOperation(STENCIL_REPLACE)
+
         render.SetMaterial(pipMat)
         local bright = math.Clamp(sight.PIP.Brightness or 1, 0, 1) * 255
         local right, up = view:Right(), view:Up()
@@ -406,6 +410,8 @@ local function DrawPIPImage(wep, sight, lens, lensPos, aimT)
             render.SetColorMaterialIgnoreZ()
             DrawTexDisc(lensPos, view:Right(), view:Up(), radius, 8, 11, 13, 255 * (1 - visible))
         end
+
+        render.SetStencilPassOperation(STENCIL_KEEP)
     end
 
     return visible
@@ -549,6 +555,7 @@ local function DrawLens(wep, sight, lens, lensPos, toEye, right, up, fwd, hasPIP
     end
 
     DrawLensVignette(sight, lens, lensPos, pipVisible)
+    render.SetStencilTestMask(255)
     if reticle and alpha > 0 then DrawReticle(wep, sight, reticle, lens, lensPos, fwd, up, right, alpha) end
 end
 

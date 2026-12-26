@@ -233,9 +233,10 @@ local function Light(pos, fp, cfg)
     light.pos = pos
     local color = cfg.LightColor or LIGHT_COLOR
     light.r, light.g, light.b = color.r, color.g, color.b
-    light.brightness = 2
-    light.size = fp and 140 or 180
-    light.decay = cfg.LightTime and light.size / cfg.LightTime or 2400
+    light.brightness = cfg.LightBrightness or 2
+    local size = (fp and 140 or 180) * (cfg.LightScale or 1)
+    light.size = size
+    light.decay = cfg.LightTime and size / cfg.LightTime or 2400
     light.dietime = CurTime() + (cfg.LightTime or 0.06)
 end
 

@@ -66,8 +66,6 @@ local function KeyRow(panel, label, convar, emptyValue, convar2)
     panel:AddItem(row)
 end
 
-local function HasNVG() return SandSwep and SandSwep.NVG ~= nil end
-
 local function SequenceStepper(panel)
     panel:Help("Sequence stepper (needs developer 1)")
     panel:CheckBox("Hold sequence frame", "cl_sandswep_debug_seqstep")
@@ -274,10 +272,8 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         KeyRow(panel, "Point aim (while aiming)", "cl_sandswep_key_pointaim", "none", "cl_sandswep_key_pointaim2")
         panel:NumSlider("Double tap delay (s)", "cl_sandswep_doubletap_delay", 0.05, 1, 2)
         KeyRow(panel, "Laser / light", "cl_sandswep_key_tactical", "")
-        if HasNVG() then KeyRow(panel, "Night vision", "cl_sandswep_key_nvg", "none") end
 
         panel:NumSlider("Laser / light menu hold (s)", "cl_sandswep_tacmenu_hold", 0.05, 1, 2)
-        if HasNVG() then panel:NumSlider("Night vision menu hold (s)", "cl_sandswep_nvgmenu_hold", 0.05, 1, 2) end
         local fast = panel:ComboBox("Quick reload", "cl_sandswep_fast_reload")
         fast:AddChoice("Double-tap reload", "0")
         fast:AddChoice("Always", "1")
@@ -288,10 +284,10 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
 
         ResetButton(panel, {"cl_sandswep_key_rechamber", "cl_sandswep_key_rechamber2",
             "cl_sandswep_key_firemode", "cl_sandswep_key_safety", "cl_sandswep_key_melee", "cl_sandswep_key_gl",
-            "cl_sandswep_key_bipod", "cl_sandswep_key_pointaim", "cl_sandswep_key_tactical", "cl_sandswep_key_nvg",
+            "cl_sandswep_key_bipod", "cl_sandswep_key_pointaim", "cl_sandswep_key_tactical",
             "cl_sandswep_key_firemode2", "cl_sandswep_key_safety2", "cl_sandswep_key_melee2", "cl_sandswep_key_gl2",
             "cl_sandswep_key_bipod2", "cl_sandswep_key_pointaim2",
-            "cl_sandswep_doubletap_delay", "cl_sandswep_tacmenu_hold", "cl_sandswep_nvgmenu_hold",
+            "cl_sandswep_doubletap_delay", "cl_sandswep_tacmenu_hold",
             "cl_sandswep_fast_reload"})
     end)
 
@@ -343,7 +339,6 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:CheckBox("Shotguns breach doors", "sv_sandswep_shotgun_breach")
         panel:CheckBox("Explosives breach doors", "sv_sandswep_explosive_breach")
         panel:NumSlider("Breached door respawn (s)", "sv_sandswep_breach_respawn", 0, 120, 0)
-        if HasNVG() then panel:CheckBox("Allow night vision", "sv_sandswep_nvg_allow") end
         if ConVarExists("sv_sandswep_frag_damage") then
             panel:CheckBox("Flashbang ear ringing", "sv_sandswep_flash_tinnitus")
             panel:CheckBox("Flashbang slows movement", "sv_sandswep_flash_slow")
@@ -352,7 +347,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
 
         ResetButton(panel, {"sv_sandswep_barrelbullets", "sv_sandswep_first_draw", "sv_sandswep_recoil_mult", "sv_sandswep_crouch_recoil", "sv_sandswep_reload_speed", "sv_sandswep_sprint_reload", "sv_sandswep_manual_cycle", "sv_sandswep_hearing_loss", "sv_sandswep_block_flashlight", "sv_sandswep_damage_mult", "sv_sandswep_vehicle_damage",
             "sv_sandswep_freeaim", "sv_sandswep_freeaim_scale", "sv_sandswep_magazines",
-            "sv_sandswep_session_loadouts", "sv_sandswep_spawn_presets", "sv_sandswep_shotgun_breach", "sv_sandswep_explosive_breach", "sv_sandswep_breach_respawn", "sv_sandswep_nvg_allow",
+            "sv_sandswep_session_loadouts", "sv_sandswep_spawn_presets", "sv_sandswep_shotgun_breach", "sv_sandswep_explosive_breach", "sv_sandswep_breach_respawn",
             "sv_sandswep_flash_tinnitus", "sv_sandswep_flash_slow", "sv_sandswep_frag_damage"})
     end)
 

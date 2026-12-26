@@ -327,7 +327,7 @@ local function UpdatePIPFov(wep, sight, lens, lensPos)
 end
 
 local function BeginLensStencil(sight, lens, lensPos, toEye, right, up, fwd)
-    render.ClearStencil()
+    if hook.Run("SandSwep_ClearLensStencil") ~= false then render.ClearStencil() end
     render.SetStencilEnable(true)
     render.SetStencilWriteMask(255)
     render.SetStencilTestMask(255)

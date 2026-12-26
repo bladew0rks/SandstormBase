@@ -67,7 +67,9 @@ function SWEP:PostDrawViewModel(vm)
     if next(self:GetAttachmentSlots()) then
         self:UpdateVMAttachmentModels(vm)
         self:ApplyVMAttRounds()
+        hook.Run("SandSwep_PreDrawAttachments", vm, self)
         self:DrawVMAttachments(vm, active, aimT)
+        hook.Run("SandSwep_PostDrawAttachments", vm, self)
         self:DrawVMLaser(self:UpdateTacticalBeam())
     end
 

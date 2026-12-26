@@ -53,6 +53,7 @@ end)
 
 function SandSwep.RestoreSessionLoadout(wep, ply)
     if not IsValid(ply) or not ply:IsPlayer() then return end
+    if hook.Run("SandSwep_CanRestoreAttachments", ply, wep) == false then return end
 
     local class, id = wep:GetClass(), key(ply)
     local saved = cvPresets:GetBool() and SandSwep.SpawnPresets[id] and SandSwep.SpawnPresets[id][class]

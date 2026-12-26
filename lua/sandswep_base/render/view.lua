@@ -804,7 +804,7 @@ local function VMKickSpring(wep, cfg, aimT)
         if jolt > 0 then
             local jv = st.jv
             jv[1] = jv[1] + dp * jolt * 2.8 * math.Rand(0.8, 1.2)
-            jv[2] = jv[2] + (math.random() < 0.5 and -1 or 1) * math.abs(dp) * jolt * 0.9 * math.Rand(0.3, 1)
+            jv[2] = jv[2] + (math.random() < 0.5 and -1 or 1) * math.abs(dp) * jolt * 0.9 * (cfg.JoltYaw or 1) * math.Rand(0.3, 1)
             jv[3] = jv[3] + (math.random() < 0.5 and -1 or 1) * math.max(math.abs(dr), 0.5) * jolt * 2.0 * math.Rand(0.5, 1)
             jv[4] = jv[4] + db * jolt * 2.2 * math.Rand(0.85, 1.15)
         end
@@ -1248,6 +1248,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
         and not hasSway
 
     if untouched then
+        self._sightDir = nil
         return pos, ang
     end
 
@@ -1286,6 +1287,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
         pos = ApplyAimPoses(self, pos, newAng, axes, blended, aimRaw, aimT, dev)
         pos = self:ApplyPointAim(pos, newAng, axes[1], axes[2], axes[3], eyePos, aimT)
     end
+    local sightLocal = aimT > 0 and WorldToLocal(axes[2], angle_zero, vector_origin, newAng)
 
     if kick then
         pos = ApplyKick(self, pos, newAng, axes, eyePos, kick)
@@ -1323,6 +1325,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
             pos.z + right.z * bx + fwd.z * by + up.z * bz)
     end
 
+    self._sightDir = sightLocal and LocalToWorld(sightLocal, angle_zero, vector_origin, newAng) or nil
     return pos, newAng
 end
 

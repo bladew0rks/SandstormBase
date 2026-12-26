@@ -329,7 +329,7 @@ function SWEP:GetLoadedMagRounds()
         if istable(entry) and entry.MagOut and entry.MagIn then
             local swap = entry.ShowMagAt or (entry.MagOut + entry.MagIn) * 0.5
             if self:GetReloadAnimTime() >= swap then
-                return math.min(self:GetMagSize(), clip + self:Ammo1())
+                return self:GetFreshMagRounds()
             end
         end
         return clip

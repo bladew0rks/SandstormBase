@@ -304,10 +304,16 @@ local BARREL_ADS_OFFSET = 0.45
 
 local cvBarrel = GetConVar("sv_sandswep_barrelbullets")
 
-function SWEP:SetBarrelData(pos, dir, tilt)
+local function SetDirection(out, dir)
+    out:Set(dir)
+    out:Normalize()
+    if out.x < BARREL_MIN_DOT then out:SetUnpacked(1, 0, 0) end
+end
+
+function SWEP:SetBarrelData(pos, dir, sight, tilt)
     local barrel = self._barrel
     if not barrel then
-        barrel = { pos = Vector(), dir = Vector() }
+        barrel = { pos = Vector(), dir = Vector(), sight = Vector() }
         self._barrel = barrel
     end
 
@@ -317,11 +323,8 @@ function SWEP:SetBarrelData(pos, dir, tilt)
         barrel.pos:Mul(BARREL_MAX_DIST)
     end
 
-    barrel.dir:Set(dir)
-    barrel.dir:Normalize()
-    if barrel.dir.x < BARREL_MIN_DOT then
-        barrel.dir:SetUnpacked(1, 0, 0)   -- nonsense / cheating: trust the aim
-    end
+    SetDirection(barrel.dir, dir)
+    SetDirection(barrel.sight, sight)
 
     barrel.time = CurTime()
     barrel.tilt = math.Clamp(tilt or 0, 0, 90)
@@ -339,7 +342,7 @@ function SWEP:GetBarrelDirection()
     return dir
 end
 
-local barrelTrace = {}
+local barrelTrace, sightTrace = {}, {}
 local barrelPosScratch = Vector()
 
 function SWEP:GetBarrelShot()
@@ -375,8 +378,11 @@ function SWEP:GetBarrelShot()
 
     local dir = barrelDir
     if blend > 0 then
-        local zeroDist = (self.BarrelZero or 100) * UNITS_PER_METER
-        local zeroDir = shootPos + aimDir * zeroDist - muzzle
+        local sightDir = LocalToWorld(barrel.sight, angle_zero, vector_origin, aimAng)
+        local maxDist = (self.BarrelZero or 100) * UNITS_PER_METER
+        local seen = SandSwep.TraceLine(shootPos, shootPos + sightDir * maxDist, owner, MASK_SHOT, sightTrace)
+        local zeroDist = math.max(seen.Fraction * maxDist, localPos.x + UNITS_PER_METER)
+        local zeroDir = shootPos + sightDir * zeroDist - muzzle
         if self:UsesBallistics(self:GetPelletCount()) then
             local def = self:GetCalibre()
             local speed = self:GetMuzzleVelocity() * UNITS_PER_METER
@@ -401,8 +407,14 @@ if SERVER then
     util.AddNetworkString("sandswep_muzzle")
 
     local muzzleT = setmetatable({}, { __mode = "k" })
-    local muzzlePosScratch = Vector()
+    local muzzlePosScratch, muzzleDirScratch, muzzleSightScratch = Vector(), Vector(), Vector()
     local MUZZLE_POS_INV = BARREL_MAX_DIST / 2047
+
+    local function ReadDirection(out)
+        local y, z = net.ReadInt(16) / 32767, net.ReadInt(16) / 32767
+        out:SetUnpacked(math.sqrt(math.max(0, 1 - y * y - z * z)), y, z)
+        return out
+    end
 
     net.Receive("sandswep_muzzle", function(_, ply)
         if not IsValid(ply) then return end
@@ -415,11 +427,12 @@ if SERVER then
             net.ReadInt(12) * MUZZLE_POS_INV,
             net.ReadInt(12) * MUZZLE_POS_INV,
             net.ReadInt(12) * MUZZLE_POS_INV)
-        local dir, tilt = net.ReadNormal(), net.ReadUInt(7)
+        local dir, sight = ReadDirection(muzzleDirScratch), ReadDirection(muzzleSightScratch)
+        local tilt = net.ReadUInt(7)
 
         local wep = ply:GetActiveWeapon()
         if IsValid(wep) and wep.IsSandSwep and wep.SetBarrelData then
-            wep:SetBarrelData(muzzlePosScratch, dir, tilt)
+            wep:SetBarrelData(muzzlePosScratch, dir, sight, tilt)
         end
     end)
 end

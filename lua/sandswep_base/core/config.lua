@@ -204,7 +204,7 @@ SWEP.AimDuringReload        = false     -- stay aimed while reloading
 SWEP.AimInPos               = Vector(0, 0, -0.6)
 SWEP.AimInAng               = Angle(0, 0, -6)
 SWEP.SightSwitchTime        = 0.25      -- blend time between sights
-SWEP.SightSwitchSound       = Sound("weapons/smg1/switch_burst.wav")
+SWEP.SightSwitchSound       = "SandSwep.SS.WeaponTransition_DualOptic"
 
 -- Aim deadzone (free aim)
 SWEP.DeadzonePitch          = 3

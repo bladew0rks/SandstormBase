@@ -172,6 +172,18 @@ function SWEP:GetCurrentReloadEntry()
     return self:GetAnimEntry(name)
 end
 
+function SWEP:GetFreshMagRounds()
+    local fresh = self:GetMags()[1] or 0
+
+    if self:PoolsAmmo() and self:GetReloadState() ~= RELOAD_QUICK then
+        local clip = self:Clip1()
+        local chambered = (self.ChamberRound and clip > 0 and not self:GetNeedsCycle()) and 1 or 0
+        fresh = fresh + clip - chambered
+    end
+
+    return math.min(self:GetMagSize(), fresh)
+end
+
 function SWEP:GetReloadAnimTime()
     return (CurTime() - self:GetActionStart()) * self:GetReloadSpeed()
 end

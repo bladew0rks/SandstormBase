@@ -1255,11 +1255,7 @@ function SWEP:ApplySightSwitch(idx)
     if toggle and toggle.Sounds and self:GetAction() == self.Actions.sight.Id then return end
 
     local snd = (toggle and toggle.Sounds and toggle.Sounds[1] and toggle.Sounds[1].s) or sights[idx].SwitchSound
-    if snd then
-        self:EmitSound(snd)
-    else
-        self:EmitSound(self.SightSwitchSound, 55, 110, 0.5)
-    end
+    self:EmitSound(snd or self.SightSwitchSound)
 end
 
 function SWEP:GetSightFlipAnim(slotName)

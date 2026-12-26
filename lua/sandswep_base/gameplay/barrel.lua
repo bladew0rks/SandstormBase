@@ -8,9 +8,9 @@ if CLIENT then
 
     local barrelFrame, barrelUpdateNext, barrelNext, lastSentAt, wasActive = nil, 0, 0, 0, false
     local lastQX, lastQY, lastQZ, lastTilt = 0, 0, 0, -1
-    local lastDirX, lastDirY, lastDirZ = 0, 0, 0
+    local lastDir, lastSight = Vector(), Vector()
     local muzzleScratch, barrelScratch = Vector(), Vector()
-    local localPosScratch, localDirScratch = Vector(), Vector()
+    local localPosScratch, localDirScratch, localSightScratch = Vector(), Vector(), Vector()
     local aimAngScratch = Angle()
     local muzzleMat = Matrix()
     local cvCrosshair = GetConVar("cl_sandswep_crosshair")
@@ -28,6 +28,22 @@ if CLIENT then
             vm.SandSwepMuzzleAtt = vm:LookupAttachment("muzzle") or -1
         end
         return vm.SandSwepMuzzleAtt
+    end
+
+    local function WriteDirection(dir)
+        net.WriteInt(math.Round(dir.y * 32767), 16)
+        net.WriteInt(math.Round(dir.z * 32767), 16)
+    end
+
+    local function DrawnDirection(vmView, view, muzzlePos, muzzleWorld, dir, aimFwd, aimRight, aimUp, out)
+        barrelScratch:Set(dir)
+        barrelScratch:Mul(20)
+        barrelScratch:Add(muzzlePos)
+        local drawn = vmView.ToWorld(barrelScratch, view, barrelScratch)
+        drawn:Sub(muzzleWorld)
+        drawn:Normalize()
+
+        out:SetUnpacked(drawn:Dot(aimFwd), -drawn:Dot(aimRight), drawn:Dot(aimUp))
     end
 
     local function UpdateBarrel(vm, ply, wep)
@@ -67,13 +83,6 @@ if CLIENT then
 
         local muzzleWorld = vmView.ToWorld(muzzlePos, view, muzzleScratch)
 
-        barrelScratch:Set(muzzleFwd)
-        barrelScratch:Mul(20)
-        barrelScratch:Add(muzzlePos)
-        local barrelDir = vmView.ToWorld(barrelScratch, view, barrelScratch)
-        barrelDir:Sub(muzzleWorld)       -- the drawn barrel's line, in the world
-        barrelDir:Normalize()
-
         local base = wep:GetBulletSource()
         local eyeAng = ply:EyeAngles()
         local punch = ply:GetViewPunchAngles()
@@ -86,15 +95,12 @@ if CLIENT then
             -(dx * aimRight.x + dy * aimRight.y + dz * aimRight.z),
             dx * aimUp.x + dy * aimUp.y + dz * aimUp.z)
 
-        local bx, by, bz = barrelDir.x, barrelDir.y, barrelDir.z
-        localDirScratch:SetUnpacked(
-            bx * aimFwd.x + by * aimFwd.y + bz * aimFwd.z,
-            -(bx * aimRight.x + by * aimRight.y + bz * aimRight.z),
-            bx * aimUp.x + by * aimUp.y + bz * aimUp.z)
+        DrawnDirection(vmView, view, muzzlePos, muzzleWorld, muzzleFwd, aimFwd, aimRight, aimUp, localDirScratch)
+        DrawnDirection(vmView, view, muzzlePos, muzzleWorld, wep._sightDir or aimFwd, aimFwd, aimRight, aimUp, localSightScratch)
 
         local wall = SandSwepWall
         local tiltDeg = wall and math.Clamp(math.Round(wall.TiltDegrees(wep._wallTilt or 0)), 0, 90) or 0
-        wep:SetBarrelData(localPosScratch, localDirScratch, tiltDeg)
+        wep:SetBarrelData(localPosScratch, localDirScratch, localSightScratch, tiltDeg)
 
         local canReach = wall
             and not wep:IsActionBusy() and not wep:IsSafe() and not wep:IsMagChecking()
@@ -117,20 +123,21 @@ if CLIENT then
             local qx = math.Clamp(math.Round(localPosScratch.x * POS_SCALE), -2047, 2047)
             local qy = math.Clamp(math.Round(localPosScratch.y * POS_SCALE), -2047, 2047)
             local qz = math.Clamp(math.Round(localPosScratch.z * POS_SCALE), -2047, 2047)
-            local dx, dy, dz = localDirScratch.x, localDirScratch.y, localDirScratch.z
             local changed = qx ~= lastQX or qy ~= lastQY or qz ~= lastQZ or tiltDeg ~= lastTilt
-                or (dx * lastDirX + dy * lastDirY + dz * lastDirZ) < 0.99999
+                or localDirScratch:Dot(lastDir) < 0.99999 or localSightScratch:Dot(lastSight) < 0.99999
 
             if changed or now - lastSentAt >= SEND_KEEPALIVE then
                 lastQX, lastQY, lastQZ, lastTilt = qx, qy, qz, tiltDeg
-                lastDirX, lastDirY, lastDirZ = dx, dy, dz
+                lastDir:Set(localDirScratch)
+                lastSight:Set(localSightScratch)
                 lastSentAt = now
 
                 net.Start("sandswep_muzzle", true)
                     net.WriteInt(qx, 12)
                     net.WriteInt(qy, 12)
                     net.WriteInt(qz, 12)
-                    net.WriteNormal(localDirScratch)
+                    WriteDirection(wep._barrel.dir)
+                    WriteDirection(wep._barrel.sight)
                     net.WriteUInt(tiltDeg, 7)
                 net.SendToServer()
             end

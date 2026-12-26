@@ -146,6 +146,7 @@ local FRAME_FILL = 0.9
 local FRAME_RT_WIDTH = 512
 local FRAME_MEASURE_PASSES = 2
 local FRAME_WARMUP = 2
+local FRAME_PULL_TRIES = 4
 local FRAME_GROW = 1.02
 local FRAME_EASE = 10
 local FRAME_BACKGROUND_TOLERANCE = 40
@@ -197,11 +198,25 @@ local function FramingKey(wep)
     return wep:GetClass() .. "|" .. (wep.GetAttData and wep:GetAttData() or "")
 end
 
+local function TouchesEdge(bounds, viewWidth, viewHeight)
+    return bounds.left <= 0 or bounds.top <= 0 or bounds.right >= viewWidth - 1 or bounds.bottom >= viewHeight - 1
+end
+
+local function BuildBounds(preview, gun, camera, viewWidth, viewHeight)
+    for _ = 1, FRAME_PULL_TRIES do
+        local build = PixelBounds(camera.pos, camera.ang, camera.fov, viewWidth, viewHeight, function() DrawPreviewParts(preview, gun) end)
+        if not build or not TouchesEdge(build, viewWidth, viewHeight) then return build end
+
+        camera.pos = camera.focus + (camera.pos - camera.focus) * 2
+        camera.visibleWidth = camera.visibleWidth * 2
+    end
+end
+
 local function MeasureFraming(framing, preview, gun, camera)
     local viewWidth = FRAME_RT_WIDTH
     local viewHeight = math.floor(FRAME_RT_WIDTH * camera.screenH / camera.screenW)
 
-    local build = PixelBounds(camera.pos, camera.ang, camera.fov, viewWidth, viewHeight, function() DrawPreviewParts(preview, gun) end)
+    local build = BuildBounds(preview, gun, camera, viewWidth, viewHeight)
     if not build then return end
 
     local unitsPerPixel = camera.visibleWidth / viewWidth
@@ -296,7 +311,7 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
     local spinning = spinYaw ~= 0 or spinPitch ~= 0
     if not spinning and framing.passes < FRAME_MEASURE_PASSES and FrameNumber() - framing.born >= FRAME_WARMUP then
         UpdateFraming(framing, preview, gun, { pos = camPos, ang = ang, fov = fov, screenW = w, screenH = h, visibleWidth = visW,
-            anchorX = gunX, anchorY = gunY, shift = framing.shift, right = camRight:GetNormalized(), up = up })
+            anchorX = gunX, anchorY = gunY, focus = focus, shift = framing.shift, right = camRight:GetNormalized(), up = up })
     end
     if not framing.ready then return end
 

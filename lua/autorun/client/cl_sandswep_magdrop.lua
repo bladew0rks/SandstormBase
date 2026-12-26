@@ -329,6 +329,10 @@ function SandSwep.MagDropVelocity(state)
     return vel
 end
 
+local function IsMagGone(wep)
+    return wep.EmptyEjects ~= nil and wep:GetReloadEmpty()
+end
+
 hook.Add("Think", "SandSwep_MagDropOthers", function()
     if not cvDrop:GetBool() or not SandSwep.Holders then return end
 
@@ -339,6 +343,7 @@ hook.Add("Think", "SandSwep_MagDropOthers", function()
         local wep = wepOf[ply]
         if wep:IsDormant() or not wep:IsReloading() or wep:GetReloadState() ~= RELOAD_QUICK then continue end
         if ply == localPly and not ply:ShouldDrawLocalPlayer() then continue end
+        if IsMagGone(wep) then continue end
 
         local key = wep:GetActionStart()
         if wep._magDropKey == key then continue end
@@ -385,7 +390,7 @@ hook.Add("PostDrawViewModel", "SandSwep_MagDrop", function(vm, ply, wep)
     if not IsValid(vm) or vm ~= ply:GetViewModel(0) or ply:ShouldDrawLocalPlayer() then return end
 
     local state = wep._magDrop
-    local quick = wep:IsReloading() and wep:GetReloadState() == RELOAD_QUICK
+    local quick = wep:IsReloading() and wep:GetReloadState() == RELOAD_QUICK and not IsMagGone(wep)
     if not quick then
         if state and state.released and not state.done then
             state.spawnAt = state.hist[#state.hist]

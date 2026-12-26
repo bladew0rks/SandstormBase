@@ -667,9 +667,12 @@ local function computePose(wep, ply, tpik, state)
         local sight = (istable(blended) and blended.Pos) and blended
             or (wep.GetActiveSight and wep:GetActiveSight())
 
+        local pivot = Vector(pos)
         if istable(sight) then
             pos = applyPose(pos, ang, right, fwd, up, sight.Pos, sight.Ang, aimT)
         end
+
+        if wep.ApplyPointAim then pos = wep:ApplyPointAim(pos, ang, right, fwd, up, pivot, aimT) end
     end
 
     if wep.ApplyWorldKick then

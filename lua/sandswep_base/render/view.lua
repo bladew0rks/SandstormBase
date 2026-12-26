@@ -1183,6 +1183,27 @@ function SWEP:ApplyWorldKick(pos, ang, right, fwd, up, aimT)
     return ApplyKick(self, pos, ang, worldAxes, pos, kick)
 end
 
+function SWEP:ApplyPointAim(pos, ang, right, fwd, up, pivot, aimT)
+    local weight = self:UpdatePointAimProgress() * aimT
+    if weight == 0 then return pos end
+
+    local localPos = WorldToLocal(pos, angle_zero, pivot, ang)
+    local rot = self.PointAimAng
+    ang:RotateAroundAxis(right, rot.p * weight)
+    ang:RotateAroundAxis(up, rot.y * weight)
+    ang:RotateAroundAxis(fwd, rot.r * weight)
+    local p = LocalToWorld(localPos, angle_zero, pivot, ang)
+
+    local offset = self.PointAimPos
+    local pr, pf, pu = ang:Right(), ang:Forward(), ang:Up()
+    local ox, oy, oz = offset.x * weight, offset.y * weight, offset.z * weight
+    pos:SetUnpacked(
+        p.x + pr.x * ox + pf.x * oy + pu.x * oz,
+        p.y + pr.y * ox + pf.y * oy + pu.y * oz,
+        p.z + pr.z * ox + pf.z * oy + pu.z * oz)
+    return pos
+end
+
 function SWEP:ComputeViewModelPosition(pos, ang)
     local inAng = ang
     local eyePos = pos
@@ -1263,24 +1284,7 @@ function SWEP:ComputeViewModelPosition(pos, ang)
 
     if aimT > 0 then
         pos = ApplyAimPoses(self, pos, newAng, axes, blended, aimRaw, aimT, dev)
-
-        local pointT = self:UpdatePointAimProgress() * aimT
-        if pointT ~= 0 then
-            local localPos = WorldToLocal(pos, angle_zero, eyePos, newAng)
-            local rot = self.PointAimAng
-            newAng:RotateAroundAxis(axes[1], rot.p * pointT)
-            newAng:RotateAroundAxis(axes[3], rot.y * pointT)
-            newAng:RotateAroundAxis(axes[2], rot.r * pointT)
-            local pPos = LocalToWorld(localPos, angle_zero, eyePos, newAng)
-
-            local offset = self.PointAimPos
-            local pr, pf, pu = newAng:Right(), newAng:Forward(), newAng:Up()
-            local ox, oy, oz = offset.x * pointT, offset.y * pointT, offset.z * pointT
-            pos:SetUnpacked(
-                pPos.x + pr.x * ox + pf.x * oy + pu.x * oz,
-                pPos.y + pr.y * ox + pf.y * oy + pu.y * oz,
-                pPos.z + pr.z * ox + pf.z * oy + pu.z * oz)
-        end
+        pos = self:ApplyPointAim(pos, newAng, axes[1], axes[2], axes[3], eyePos, aimT)
     end
 
     if kick then

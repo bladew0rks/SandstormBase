@@ -640,9 +640,41 @@ local function limitedEye(ply, safe)
     return Angle(mathClamp(math.NormalizeAngle(eye.p), -limit, limit), eye.y, 0)
 end
 
+local function measureReach(wep, tpik, state)
+    if wep:IsActionBusy() or wep:IsSafe() or wep:IsMagChecking() or wep:GetSprintProgress() > 0 then return end
+
+    local id = tpik:LookupAttachment("muzzle")
+    local att = id and id > 0 and tpik:GetAttachment(id)
+    if not att then return end
+
+    local reach = tpik:WorldToLocal(att.Pos).x
+    if reach <= 4 then return end
+
+    reach = mathClamp(reach, SandSwepWall.MinReach, SandSwepWall.MaxReach)
+    state.wallReach = state.wallReach and SandSwep.Math.Damp(state.wallReach, reach, 5, VisualFrameTime()) or reach
+end
+
+local function applyWall(wep, ply, state, origin, pos, ang, eyeAng)
+    local wall = SandSwepWall
+    local reach = state.wallReach or wall.DefaultReach
+    local penetration = 0
+
+    if not wep:GetBipodDeployed() then
+        local shootPos = ply:GetShootPos()
+        penetration = wall.Penetration(ply, shootPos, eyeAng, reach + (origin - shootPos):Dot(eyeAng:Forward()))
+    end
+
+    state.wall = state.wall or {}
+    local amount = wall.Update(state.wall, penetration, VisualFrameTime())
+    local back, tilt = wall.Response(amount, reach, state.aimT)
+
+    return wall.Apply(pos, ang, eyeAng, back, tilt)
+end
+
 local function computePose(wep, ply, tpik, state)
     local origin = eyeOrigin(ply)
     local ang = limitedEye(ply, smooth(state.safe or 0))
+    local eyeAng = Angle(ang)
     local right, fwd, up = ang:Right(), ang:Forward(), ang:Up()
 
     local aimT = smooth(mathClamp(wep.GetAimProgress and wep:GetAimProgress() or 0, 0, 1))
@@ -695,6 +727,7 @@ local function computePose(wep, ply, tpik, state)
 
     pos = applyPose(pos, ang, right, fwd, up, offsets.SafePos or defaults.SafePos, offsets.SafeAng or defaults.SafeAng, safeT)
     pos = applyPose(pos, ang, right, fwd, up, wep.SprintPos, wep.SprintAng, sprintPoseT)
+    pos = applyWall(wep, ply, state, origin, pos, ang, eyeAng)
 
     return pos, ang
 end
@@ -1212,6 +1245,7 @@ function SANDTPIK.Solve(ply, wep)
     tpik:InvalidateBoneCache()
     tpik:SetupBones()
     state.posed = true
+    measureReach(wep, tpik, state)
 
     hideParkedProps(wep, tpik, state)
     SANDTPIK.SyncAttachments(wep, tpik, state)

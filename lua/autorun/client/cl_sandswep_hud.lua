@@ -1,6 +1,7 @@
 local VisualFrameTime = SandSwep.VisualFrameTime
 
 local cvEnable = GetConVar("cl_sandswep_hud")
+local cvAllow  = GetConVar("sv_sandswep_hud")
 local cvYield  = GetConVar("cl_sandswep_hud_yield")
 local cvHealth = GetConVar("cl_sandswep_hud_health")
 local cvShow   = GetConVar("cl_sandswep_hud_show_time")
@@ -135,7 +136,7 @@ hook.Add("HUDShouldDraw", "SandSwepHUD_Hide", function(name)
         if wep and wep.GetGLDef and not wep:GetGLDef() then return false end
     end
 
-    if not cvEnable:GetBool() or not ActiveSandSwep() then return end
+    if not cvEnable:GetBool() or not cvAllow:GetBool() or not ActiveSandSwep() then return end
     if HIDE_AMMO[name] then return false end
     if cvHealth:GetBool() then return false end
 end)
@@ -723,7 +724,7 @@ end
 local lastPaintFrame, lastPaintTime, lastPaintVia = -1, 0, "never"
 local cvDrawHUD = GetConVar("cl_drawhud")
 local function PaintHUD()
-    if not cvEnable:GetBool() then return end
+    if not cvEnable:GetBool() or not cvAllow:GetBool() then return end
     if not cvDrawHUD:GetBool() then return end
     if LocalPlayer().SandSwepMenuOpen then return end
 

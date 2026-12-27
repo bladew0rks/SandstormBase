@@ -40,6 +40,7 @@ CreateConVar("sv_sandswep_spawn_presets", "1", FLAGS, "New weapons come with the
 if SERVER then return end
 
 CreateClientConVar("cl_sandswep_hud", "1", true, false, "Sandstorm HUD")
+CreateClientConVar("cl_sandswep_hud_yield", "1", true, false, "Hide the Sandstorm HUD when another HUD replaces the default one")
 CreateClientConVar("cl_sandswep_hud_health", "1", true, false, "Health and armour bars")
 CreateClientConVar("cl_sandswep_hud_show_time", "3", true, false, "Seconds the HUD stays up", 0, 30)
 CreateClientConVar("cl_sandswep_hud_show_firemode", "1", true, false, "Show fire mode changes")

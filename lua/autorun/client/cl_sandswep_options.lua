@@ -225,6 +225,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
     spawnmenu.AddToolMenuOption("Options", CATEGORY, "sandswep_hud", "HUD", "", "", function(panel)
         panel:ClearControls()
         panel:CheckBox("Enabled", "cl_sandswep_hud")
+        panel:CheckBox("Hide when another HUD is used", "cl_sandswep_hud_yield")
         panel:CheckBox("Health and armour", "cl_sandswep_hud_health")
         panel:CheckBox("Always show", "cl_sandswep_hud_always")
         panel:NumSlider("Show time (s)", "cl_sandswep_hud_show_time", 0, 30, 1)
@@ -236,7 +237,7 @@ hook.Add("PopulateToolMenu", "SandSwep_Options", function()
         panel:CheckBox("Custom spawnmenu tabs", "cl_sandswep_spawnmenu")
         panel:CheckBox("Weapon pack HUD and menu styles", "cl_sandswep_pack_styles")
 
-        ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
+        ResetButton(panel, {"cl_sandswep_hud", "cl_sandswep_hud_yield", "cl_sandswep_hud_health", "cl_sandswep_hud_always", "cl_sandswep_hud_show_time",
             "cl_sandswep_hud_show_firemode", "cl_sandswep_hud_scale", "cl_sandswep_crosshair", "cl_sandswep_hide_crosshair",
             "cl_sandswep_customize_toggle", "cl_sandswep_spawnmenu", "cl_sandswep_pack_styles"})
     end)

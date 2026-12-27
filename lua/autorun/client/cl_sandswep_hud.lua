@@ -1,6 +1,7 @@
 local VisualFrameTime = SandSwep.VisualFrameTime
 
 local cvEnable = GetConVar("cl_sandswep_hud")
+local cvYield  = GetConVar("cl_sandswep_hud_yield")
 local cvHealth = GetConVar("cl_sandswep_hud_health")
 local cvShow   = GetConVar("cl_sandswep_hud_show_time")
 local cvMode   = GetConVar("cl_sandswep_hud_show_firemode")
@@ -114,7 +115,19 @@ end
 local HIDE_AMMO   = { CHudAmmo = true, CHudSecondaryAmmo = true }
 local HIDE_HEALTH = { CHudHealth = true, CHudBattery = true }
 
+local asking = false
+local function ReplacedByOther(name)
+    if not cvYield:GetBool() then return false end
+
+    asking = true
+    local drawn = hook.Run("HUDShouldDraw", name)
+    asking = false
+
+    return drawn == false
+end
+
 hook.Add("HUDShouldDraw", "SandSwepHUD_Hide", function(name)
+    if asking then return end
     if not HIDE_AMMO[name] and not HIDE_HEALTH[name] then return end
 
     if name == "CHudSecondaryAmmo" then
@@ -682,14 +695,14 @@ end
 
 local styled = {}
 
-local function StyledHUD(wep, ply, alpha, modeAlpha)
+local function StyledHUD(wep, ply, alpha, modeAlpha, showHealth)
     local kind = CachedKind(wep)
     local modes, names = FireModeList(wep)
 
     styled.Weapon, styled.Player, styled.Kind = wep, ply, kind
     styled.Alpha, styled.ModeAlpha = alpha, modeAlpha
     styled.Label = wep.HUDAmmoLabel or LABELS[kind] or "MAGS"
-    styled.ShowHealth = cvHealth:GetBool()
+    styled.ShowHealth = showHealth
     styled.Notice, styled.NoticeAlpha = notice.shown, math.min(alpha, notice.alpha)
     styled.FireModes, styled.FireModeNames = modes, names
     styled.Scale, styled.Smooth = S, Smooth
@@ -726,15 +739,18 @@ local function PaintHUD()
     local alpha, modeAlpha = UpdateVisibility(wep)
     if alpha <= 0.01 and modeAlpha <= 0.01 then return end
 
-    local style = SandSwep.GetUIStyle and SandSwep.GetUIStyle(wep)
-    if style and style.PaintHUD then
-        style.PaintHUD(StyledHUD(wep, ply, alpha, modeAlpha))
-        return
+    local showHealth = cvHealth:GetBool() and not ReplacedByOther("CHudHealth")
+    if not ReplacedByOther("CHudAmmo") then
+        local style = SandSwep.GetUIStyle and SandSwep.GetUIStyle(wep)
+        if style and style.PaintHUD then
+            style.PaintHUD(StyledHUD(wep, ply, alpha, modeAlpha, showHealth))
+            return
+        end
+
+        DrawWeaponPanel(wep, alpha, modeAlpha)
     end
 
-    DrawWeaponPanel(wep, alpha, modeAlpha)
-
-    if alpha > 0.01 and cvHealth:GetBool() then DrawHealthPanel(ply, alpha) end
+    if alpha > 0.01 and showHealth then DrawHealthPanel(ply, alpha) end
 end
 
 local lastErr

@@ -300,6 +300,10 @@ local function LayoutPresets(ps)
     if cvSpawnPresets:GetBool() then StoreRect(rects, "label") end
 end
 
+-- turn jit off or compiler hits maxsnap for some reason with smooth scroll installed seemingly
+-- sometimes i do wonder why i still write code for this decrepit game, you know?
+jit.off(LayoutPresets)
+
 local function AddPresetActions(ps)
     local st, wep, panel, scale = ps.st, ps.wep, ps.panel, ps.scale
 

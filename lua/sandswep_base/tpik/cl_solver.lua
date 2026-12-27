@@ -339,7 +339,7 @@ local function applyBlend(ent, state, numBones)
     end
 end
 
-SANDTPIK.PropPatterns = { "mag", "round", "casing", "shell", "rocket", "grenade", "belt", "bullet", "clip" }
+SANDTPIK.PropPatterns = { "mag", "round", "casing", "shell", "rocket", "grenade", "belt", "bullet", "clip", "ammo" }
 SANDTPIK.PropIgnore = { "magrelease", "b_ch_", "ik_" }
 SANDTPIK.PropBehind = 3
 
@@ -403,6 +403,7 @@ local function getPropBones(wep, tpik, state)
                 always = forced[name] == true,
                 mag = inMagazine(tpik, i),
                 hidden = false,
+                parked = false,
             }
         end
     end
@@ -424,10 +425,12 @@ local function hideParkedProps(wep, tpik, state)
     local originX, originY, originZ = origin.x, origin.y, origin.z
     local fwdX, fwdY, fwdZ = fwd.x, fwd.y, fwd.z
     local limit = wep.TPIKPropBehind or SANDTPIK.PropBehind
+    local parkedBones = tpik.SandSwepParked and tpik.SandSwepParked.hidden
 
     for i = 1, count do
         local bone = bones[i]
-        local hide = bone.always or (bone.mag and state.magHidden)
+        local parked = parkedBones ~= nil and parkedBones[bone.index] == true
+        local hide = bone.always or parked or (bone.mag and state.magHidden)
 
         if not hide then
             local mat = copyBone(tpik, bone.index, propMat)
@@ -441,8 +444,8 @@ local function hideParkedProps(wep, tpik, state)
             end
         end
 
-        if hide ~= bone.hidden then
-            bone.hidden = hide
+        if hide ~= bone.hidden or parked ~= bone.parked then
+            bone.hidden, bone.parked = hide, parked
             tpik:ManipulateBoneScale(bone.index, hide and BONE_HIDDEN or BONE_SHOWN)
         end
     end
@@ -579,6 +582,7 @@ local function syncModel(wep, tpik, state)
     if wep.ApplyGripWeight then wep:ApplyGripWeight(tpik) end
     if wep.ApplyCoverPose then wep:ApplyCoverPose(tpik) end
     if wep.ApplyGLRound then wep:ApplyGLRound(tpik) end
+    if wep.ApplyParkedBones then wep:ApplyParkedBones(tpik) end
 end
 
 local EMPTY = {}

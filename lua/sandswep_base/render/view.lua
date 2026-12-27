@@ -678,10 +678,11 @@ local RAND_DIR = { -1.35, -1.25, -1.125, -1, -0.75, -0.75, 0.75, 0.75, 1, 1.125,
 
 local function HasNewShot(wep, st, now)
     local shots, last = wep:GetShotCount(), st.shots
-    local watched = last ~= nil and now - st.shotsAt < 0.5
-    st.shots, st.shotsAt = shots, now
+    local ahead = last and now - st.shotsAt < 0.5 and (shots - last) % 256 or 0
+    if ahead > 127 then return false end
 
-    return watched and shots ~= last
+    st.shots, st.shotsAt = shots, now
+    return ahead > 0
 end
 
 local function VMKickSpring(wep, cfg, aimT)

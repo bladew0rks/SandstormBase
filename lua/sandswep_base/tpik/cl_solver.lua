@@ -795,6 +795,7 @@ local HAND_DROP_START = -2
 local HAND_DROP_END = 6
 local TWIST_LIMIT = 90
 local TWIST_RESET_FRAMES = 5
+local ELBOW_SPEED = 15
 local cvUlnaWeight = GetConVar("cl_sandswep_tpik_ulna_twist")
 
 local function rotateOnto(x, y, z, w, fx, fy, fz, tx, ty, tz)
@@ -932,7 +933,24 @@ concommand.Add("sandswep_tpik_dump", function(_, _, args)
 end)
 
 local armUpper, armFore, armHand, armUlna, armHelper = Matrix(), Matrix(), Matrix(), Matrix(), Matrix()
-local armElbow, armHandOut = Vector(), Vector()
+local armElbow, armHandOut, armSwing = Vector(), Vector(), Vector()
+
+local function lastSwing(side, frame)
+    local now = FrameNumber()
+    if side.swingFrame ~= now then
+        local fresh = now - (side.swingFrame or 0) > TWIST_RESET_FRAMES
+        side.swingWeight = fresh and 1 or MATH.DampFactor(ELBOW_SPEED)
+        side.swingFrame, side.lastSwing = now, side.swing
+    end
+
+    if side.lastSwing then
+        armSwing:Set(LocalToWorld(side.lastSwing, angle_zero, vector_origin, frame))
+    else
+        armSwing:Zero()
+    end
+
+    return armSwing, side.swingWeight
+end
 
 local function solveArmPole(ply, side, bones, outward, limbUpper, limbFore, scale, gunAng)
     local upperIdx = getBone(ply, bones.UpperArm)
@@ -959,8 +977,10 @@ local function solveArmPole(ply, side, bones, outward, limbUpper, limbFore, scal
     local drop = -(targetPos - rootPos):Dot(frameUp)
     local bodyWeight = smooth(mathClamp((drop - HAND_DROP_START) / (HAND_DROP_END - HAND_DROP_START), 0, 1))
 
+    local swing, swingWeight = lastSwing(side, frame)
     local elbowPos, handPos = SANDTPIK.SolvePoleIK(rootPos, targetPos, poleDir,
-        bodyDir, bodyWeight, limbUpper * scale, limbFore * scale, armElbow, armHandOut)
+        bodyDir, bodyWeight, limbUpper * scale, limbFore * scale, armElbow, armHandOut, handMat:GetForward(), swing, swingWeight)
+    side.swing = WorldToLocal(swing, angle_zero, vector_origin, frame)
 
     local upperDir, foreDir = elbowPos - rootPos, handPos - elbowPos
 

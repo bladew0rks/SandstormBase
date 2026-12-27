@@ -194,10 +194,6 @@ local function PixelBounds(camPos, ang, fov, viewWidth, viewHeight, draw)
     return ok and bounds or nil
 end
 
-local function FramingKey(wep)
-    return wep:GetClass() .. "|" .. (wep.GetAttData and wep:GetAttData() or "")
-end
-
 local function TouchesEdge(bounds, viewWidth, viewHeight)
     return bounds.left <= 0 or bounds.top <= 0 or bounds.right >= viewWidth - 1 or bounds.bottom >= viewHeight - 1
 end
@@ -252,14 +248,14 @@ local function UpdateFraming(framing, preview, gun, camera)
     end
 end
 
-local function FramingFor(self, wep)
-    local key = FramingKey(wep)
+local function FramingFor(self, preview)
+    local version = preview.version
     local framing = self.framing
     if not framing then
-        framing = { key = key, born = FrameNumber(), passes = 0, shift = Vector() }
+        framing = { version = version, born = FrameNumber(), passes = 0, shift = Vector() }
         self.framing = framing
-    elseif framing.key ~= key then
-        framing.key, framing.born = key, FrameNumber()
+    elseif framing.version ~= version then
+        framing.version, framing.born = version, FrameNumber()
         framing.passes = framing.anchored and FRAME_MEASURE_PASSES - 1 or 0
     end
     return framing
@@ -269,7 +265,7 @@ local function DrawPreviewGun(self, preview, wep, rect, w, h)
     local gun = preview.gun
     if not IsValid(gun) or not IsValid(wep) or not rect then return end
 
-    local framing = FramingFor(self, wep)
+    local framing = FramingFor(self, preview)
     local spinYaw, spinPitch = SpinUpdate(self)
 
     local cfg = wep.MenuCamera or {}

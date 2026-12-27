@@ -250,6 +250,7 @@ local function BuildPreview(preview, wep)
 
     AddPreviewAttachments(preview, wep, gun)
     FramePreview(preview, gun)
+    preview.version = (preview.version or 0) + 1
 end
 
 Internal.RemovePreview = RemovePreview

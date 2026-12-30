@@ -34,6 +34,14 @@ local pipPreviewMat = CreateMaterial("sandswep_pip_preview", "UnlitGeneric", {
     ["$basetexture"] = pipRT:GetName(),
 })
 
+-- fix for reticles rendering white in dx12
+-- caused by wboit or whatever the fuck that shits called i dont give two fucks
+local lensMaskMat = CreateMaterial("sandswep_lens_mask", "UnlitGeneric", {
+    ["$basetexture"] = "color/white",
+    ["$vertexcolor"] = 1,
+    ["$vertexalpha"] = 1,
+})
+
 local function UpdatePIPTarget()
     local size = PIPSize()
     if size == pipSize then return end
@@ -338,7 +346,7 @@ local function BeginLensStencil(sight, lens, lensPos, toEye, right, up, fwd)
     render.SetStencilZFailOperation(STENCIL_KEEP)
 
     render.OverrideColorWriteEnable(true, false)
-    render.SetColorMaterial()
+    render.SetMaterial(lensMaskMat)
     local maskPos = lensPos - fwd * (lens.MaskOffset or 0.1)
     if lens.Radius then
         DrawDisc(maskPos, up:Cross(fwd), up, sight.PIP and PIPQuadRadius(lens) or lens.Radius)

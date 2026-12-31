@@ -1022,9 +1022,43 @@ local function VMKickSpring(wep, cfg, aimT)
     return st
 end
 
+local function NewModelState(model)
+    return {
+        model = model,
+        c = { 0, 0, 0, 0, 0, 0 },
+        cam = { 0, 0, 0 },
+        fov = 0,
+        climbP = 0,
+        climbY = 0,
+    }
+end
+
+local function VMKickModel(wep, cfg, model, aimT)
+    local st = wep._vmk
+    if not st or st.model ~= model then
+        st = NewModelState(model)
+        wep._vmk = st
+    end
+
+    local shot = HasNewShot(wep, st, RealTime())
+    local frame = FrameNumber()
+    if shot or st.frame ~= frame then
+        local dt = st.frame ~= frame and math.min(VisualFrameTime(), 0.05) or 0
+        st.frame = frame
+        st.active = model(wep, cfg, st, aimT, shot, dt)
+    end
+
+    wep._kickCam = st.active and st.cam or nil
+    wep._kickFov = st.active and st.fov or nil
+    return st.active and st
+end
+
 local function VMKick(wep, aimT)
     local cfg = wep.VMRecoil
     if not cfg then return false end
+
+    local model = SandSwep.VMRecoilModels[cfg.Model or ""]
+    if model then return VMKickModel(wep, cfg, model, aimT) end
 
     if cfg.Model == "spring" then
         return VMKickSpring(wep, cfg, aimT)
@@ -1134,7 +1168,10 @@ local function ApplyKick(wep, pos, ang, axes, eyePos, st)
     local cfg = wep.VMRecoil
     local right, fwd, up = axes[1], axes[2], axes[3]
     local pv = cfg.Pivot or vector_origin
-    if cfg.Model == "spring" then
+    local origin = pos
+    if st.model then
+        pv, origin = vector_origin, eyePos
+    elseif cfg.Model == "spring" then
         local hipP = cfg.Pivot or HIP_PIVOT
         local aimP = cfg.AimPivot or AIM_PIVOT
         local t = st.aimT or 0
@@ -1145,9 +1182,9 @@ local function ApplyKick(wep, pos, ang, axes, eyePos, st)
         pv = blendPivot
     end
     kickPivot:SetUnpacked(
-        pos.x + right.x * pv.x + fwd.x * pv.y + up.x * pv.z,
-        pos.y + right.y * pv.x + fwd.y * pv.y + up.y * pv.z,
-        pos.z + right.z * pv.x + fwd.z * pv.y + up.z * pv.z)
+        origin.x + right.x * pv.x + fwd.x * pv.y + up.x * pv.z,
+        origin.y + right.y * pv.x + fwd.y * pv.y + up.y * pv.z,
+        origin.z + right.z * pv.x + fwd.z * pv.y + up.z * pv.z)
 
     local c = st.c
     local localPos = WorldToLocal(pos, angle_zero, kickPivot, ang)
@@ -1174,7 +1211,7 @@ function SWEP:ApplyWorldKick(pos, ang, right, fwd, up, aimT)
 
     local kick = VMKick(self, aimT)
     local state = self._vmk
-    if state and state.spring then state.climbP, state.climbY = 0, 0 end
+    if state and state.climbP then state.climbP, state.climbY = 0, 0 end
 
     self._vmkWorld = state
     self._vmk, self._kickCam, self._kickFov = vmk, kickCam, kickFov
@@ -1781,7 +1818,7 @@ hook.Add("CreateMove", "SandSwep_RecoilClimb", function(cmd)
     if not IsValid(wep) or not wep.IsSandSwep then return end
 
     local st = wep._vmk
-    if not st or not st.spring then return end
+    if not st or not st.climbP then return end
 
     local cp, cy = st.climbP or 0, st.climbY or 0
     if math.abs(cp) < 1e-4 and math.abs(cy) < 1e-4 then

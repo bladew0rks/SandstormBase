@@ -1,6 +1,7 @@
 SandSwep = SandSwep or {}
 
 if type(SandSwep.VMRecoilCurves) ~= "table" then SandSwep.VMRecoilCurves = {} end
+if type(SandSwep.VMRecoilModels) ~= "table" then SandSwep.VMRecoilModels = {} end
 
 SandSwep.VMRecoilCurves.pistol = {
     FPS = 30,
